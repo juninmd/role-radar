@@ -1,3 +1,4 @@
+import { env } from "../config/env.ts";
 import { canonicalTitle, eventsBetween } from "../db.ts";
 import type { CinemaDay } from "../sources/cinema.ts";
 import { FRANCA_SPOTS, getDailySpot } from "../sources/spots.ts";
@@ -30,6 +31,8 @@ export interface CatalogEvent {
   trailer: string | null;
   /** Último dia (festival/feira); `date` de evento em andamento já vem como hoje. */
   endDate: string | null;
+  /** Quando o rolê entrou no radar (ISO) — o selo "novo" sai daqui. */
+  createdAt: string;
 }
 
 export interface CatalogSpot {
@@ -50,6 +53,8 @@ export interface Catalog {
   origin: { name: string } & LatLng;
   events: CatalogEvent[];
   spots: CatalogSpot[];
+  /** @usuário do bot (sem @), para o link "Lembrar no Telegram"; null = sem bot. */
+  botUsername: string | null;
   cinema: { at: string; days: (CinemaDay & { pin: Pin | null })[] } | null;
 }
 
@@ -113,6 +118,8 @@ export function dedupeEvents(events: CatalogEvent[]): CatalogEvent[] {
       if (cur[f] == null && ev[f] != null) Object.assign(cur, { [f]: ev[f] });
     if (ev.endDate && (!cur.endDate || ev.endDate > cur.endDate))
       cur.endDate = ev.endDate;
+    // Novo só se nenhuma das cópias já existia antes.
+    if (ev.createdAt < cur.createdAt) cur.createdAt = ev.createdAt;
   }
   return [...seen.values()];
 }
@@ -142,6 +149,7 @@ export function buildCatalog(today: string): Catalog {
       image: safeUrl(ev.image),
       trailer: safeUrl(ev.trailer),
       endDate: ev.end_date,
+      createdAt: ev.created_at,
     }),
   );
   const spots = FRANCA_SPOTS.map(
@@ -163,6 +171,7 @@ export function buildCatalog(today: string): Catalog {
     origin: { name: "Centro de Franca", ...CITY_COORDS.Franca },
     events: dedupeEvents(events),
     spots,
+    botUsername: env.telegramBotUsername || null,
     cinema: (() => {
       const snap = loadSnapshot<CinemaDay[]>("cinema");
       if (!snap) return null;

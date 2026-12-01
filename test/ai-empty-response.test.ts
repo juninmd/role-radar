@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { chat } from "../src/ai.ts";
-import { env } from "../src/config/env.ts";
 import { json, stubFetch } from "./fetch.ts";
 
 // Resposta 200 sem "choices" (bloqueio, cota) não pode virar TypeError: "resposta

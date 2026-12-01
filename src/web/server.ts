@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { buildCatalog, type Catalog } from "./catalog.ts";
+import { env } from "../config/env.ts";
+import { buildCatalog, type Catalog, type CatalogEvent } from "./catalog.ts";
 import { buildIcs } from "./ics.ts";
 
 const TZ = "America/Sao_Paulo";
@@ -65,6 +66,53 @@ function listPublic(dir: string, base = dir): Map<string, string> {
   return files;
 }
 
+/**
+ * Origem pública para as metas og: (WhatsApp exige URL absoluta). PUBLIC_URL
+ * manda; senão vem do Host/X-Forwarded-*, aceito só com formato de host.
+ */
+export function publicOrigin(req: Request, fixed = env.publicUrl): string {
+  if (fixed) return fixed.replace(/\/+$/, "");
+  const url = new URL(req.url);
+  const host = req.headers.get("x-forwarded-host") ?? url.host;
+  const proto =
+    req.headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
+  const okHost = /^[a-z0-9.-]+(:\d{1,5})?$/i.test(host);
+  const okProto = proto === "https" || proto === "http";
+  return okHost && okProto ? `${proto}://${host}` : url.origin;
+}
+
+/**
+ * Agenda recortada pela query: ?ids= (favoritos), ?cidade=, ?cat= e
+ * ?preco=gratis|50|100 (+ semPreco=1 para manter os sem preço). Sem
+ * parâmetro, devolve tudo.
+ */
+export function filterIcsEvents(
+  events: CatalogEvent[],
+  params: URLSearchParams,
+): CatalogEvent[] {
+  const lista = (k: string) =>
+    (params.get(k) ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 300);
+  const ids = new Set(lista("ids"));
+  const cidades = new Set(lista("cidade"));
+  const cats = new Set(lista("cat"));
+  const preco = params.get("preco");
+  const teto = preco === "gratis" ? 0 : Number(preco);
+  const semPreco = params.get("semPreco") === "1";
+  return events.filter(
+    (e) =>
+      (!ids.size || ids.has(e.id)) &&
+      (!cidades.size || cidades.has(e.city ?? "")) &&
+      (!cats.size || cats.has(e.category)) &&
+      (!preco ||
+        !Number.isFinite(teto) ||
+        (e.priceMin === null ? semPreco : e.priceMin <= teto)),
+  );
+}
+
 export function createHandler(
   publicDir = PUBLIC_DIR,
   build: (day: string) => Catalog = buildCatalog,
@@ -120,6 +168,29 @@ export function createHandler(
     return entry;
   };
 
+  // Uma cópia por origem (normalmente uma só): o gzip não é refeito a cada GET.
+  const pages = new Map<
+    string,
+    { mtime: number; raw: Uint8Array<ArrayBuffer>; gz: Uint8Array<ArrayBuffer> }
+  >();
+  const page = (path: string, origin: string) => {
+    const base = asset(path);
+    const hit = pages.get(origin);
+    if (hit?.mtime === base.mtime) return hit;
+    const html = new TextDecoder()
+      .decode(base.raw)
+      .replaceAll("{{origin}}", origin.replace(/[&"<>]/g, ""));
+    const raw = new TextEncoder().encode(html);
+    const entry = {
+      mtime: base.mtime,
+      raw,
+      gz: new Uint8Array(Bun.gzipSync(raw)),
+    };
+    if (pages.size > 8) pages.clear();
+    pages.set(origin, entry);
+    return entry;
+  };
+
   const route = (req: Request): Response => {
     const { pathname } = new URL(req.url);
     if (req.method !== "GET" && req.method !== "HEAD")
@@ -133,8 +204,13 @@ export function createHandler(
     }
     if (pathname === "/agenda.ics") {
       const snap = current();
-      snap.ics ??= buildIcs(snap.catalog.events);
-      return new Response(snap.ics, {
+      const params = new URL(req.url).searchParams;
+      // Agenda inteira fica no cache; recorte é barato e montado na hora.
+      if (!params.size) snap.ics ??= buildIcs(snap.catalog.events);
+      const ics = params.size
+        ? buildIcs(filterIcsEvents(snap.catalog.events, params))
+        : (snap.ics as string);
+      return new Response(ics, {
         headers: {
           ...SECURITY_HEADERS,
           "content-type": "text/calendar;charset=utf-8",
@@ -153,7 +229,13 @@ export function createHandler(
     }
     const file = files.get(pathname === "/" ? "/index.html" : pathname);
     if (!file) return new Response("não encontrado", { status: 404 });
-    const { type, raw, gz, etag } = asset(file);
+    let { type, raw, gz, etag } = asset(file);
+    // index.html leva a origem pública nas metas og: (prévia no WhatsApp).
+    if (file.endsWith("index.html")) {
+      const origin = publicOrigin(req);
+      ({ raw, gz } = page(file, origin));
+      etag = `${etag.slice(0, -1)}-${Bun.hash(origin).toString(36)}"`;
+    }
     // no-cache: módulos ES de versões diferentes misturados quebram o app após deploy.
     const headers = {
       ...SECURITY_HEADERS,

@@ -2,6 +2,7 @@ import { cityRank, norm, REGION_CITIES } from "./config/region.ts";
 import { topic } from "./config/topic.ts";
 import {
   blockSent,
+  brokenSources,
   type Event,
   enrichEvent,
   eventsBetween,
@@ -15,6 +16,10 @@ import {
   pruneItemsBefore,
   pruneNonLeisure,
   pruneOnlineEvents,
+  pruneOrphanReminders,
+  pruneSourceRunsBefore,
+  recordSourceRun,
+  remindersOn,
   unannouncedFutureEvents,
 } from "./db.ts";
 import { extractEvents } from "./extract.ts";
@@ -56,6 +61,7 @@ import {
   sendTelegram,
   sendTelegramAlbum,
   sendTelegramPhoto,
+  sendTelegramTo,
   type TelegramButton,
 } from "./telegram.ts";
 import { safeUrl, spotPlaces } from "./web/catalog.ts";
@@ -358,46 +364,88 @@ export function falhasDaRodada(
   return falhas.length;
 }
 
+/**
+ * Fonte que zerou dois dias seguidos (depois de já ter trazido evento) vira
+ * aviso no Telegram, uma vez por dia: scraper quebrado não some em silêncio.
+ */
+export async function alertaFontes(today: string): Promise<void> {
+  const quebradas = brokenSources(today);
+  if (!quebradas.length) return;
+  const linhas = quebradas.map(
+    (f) =>
+      `• ${mdSafe(f.name)}${f.lastOk ? ` (último evento em ${humanDay(f.lastOk)})` : ""}`,
+  );
+  await oncePerDay(today, "saude:fontes", () =>
+    sendTelegram(
+      `🩺 *Fonte(s) sem eventos há 2 dias*\n\nPode ser scraper quebrado ou site fora do ar:\n${linhas.join("\n")}`,
+    ),
+  );
+}
+
+/** Avisa, na véspera, cada chat que pediu lembrete de um rolê. */
+export async function lembraFavoritos(today: string): Promise<void> {
+  const amanha = addDays(today, 1);
+  for (const { chat_id, event } of remindersOn(amanha)) {
+    const bloco = `lembrete:${chat_id}:${event.id}`;
+    if (blockSent(today, bloco)) continue;
+    const ok = await sendTelegramTo(
+      chat_id,
+      `🔔 *É AMANHÃ!*\n\n${eventLines(event, today)}`,
+      eventButtons(event),
+    );
+    if (ok) markBlockSent(today, bloco);
+  }
+}
+
 /** Extract events from pending items, post today's events + 7-day agenda + sightseeing spots. */
 export async function digest(): Promise<void> {
   const today = isoDay(new Date());
-  const resultados = await Promise.allSettled([
-    extractEvents(today),
-    syncSympla(today),
-    syncIngresso(today),
-    syncSesc(today),
-    syncTurismo(today),
-    syncDuoticket(today),
-    syncEventoon(today),
-    syncBasquete(today),
-    syncFrancaShopping(today),
-    syncMegabilheteria(today),
-    syncOticket(today),
-    syncBlueticket(today),
-    syncIngressoDigital(today),
-    syncUhuu(today),
-    syncBilheteriaExpress(today),
-    syncBilheteriaDigital(today),
-    syncTicket360(today),
-    syncTicketFacil(today),
-    syncIngressoNacional(today),
-    syncMultiplanHall(today),
-    syncTheatroPedro2(today),
-    syncMinhaEntrada(today),
-    syncQ2Ingressos(today),
-    syncGuicheWeb(today),
-    syncZigTickets(today),
-    syncArticket(today),
-    syncBolaShow(today),
-    syncFever(today),
-    syncSesiSp(today),
-    syncClubeDoIngresso(today),
-    syncCorridasBr(today),
-  ]);
+  const fontes: [string, () => Promise<number>][] = [
+    ["noticias(IA)", () => extractEvents(today)],
+    ["Sympla", () => syncSympla(today)],
+    ["Ingresso", () => syncIngresso(today)],
+    ["Sesc", () => syncSesc(today)],
+    ["Turismo", () => syncTurismo(today)],
+    ["Duoticket", () => syncDuoticket(today)],
+    ["Eventoon", () => syncEventoon(today)],
+    ["Basquete", () => syncBasquete(today)],
+    ["FrancaShopping", () => syncFrancaShopping(today)],
+    ["Megabilheteria", () => syncMegabilheteria(today)],
+    ["Oticket", () => syncOticket(today)],
+    ["Blueticket", () => syncBlueticket(today)],
+    ["IngressoDigital", () => syncIngressoDigital(today)],
+    ["Uhuu", () => syncUhuu(today)],
+    ["BilheteriaExpress", () => syncBilheteriaExpress(today)],
+    ["BilheteriaDigital", () => syncBilheteriaDigital(today)],
+    ["Ticket360", () => syncTicket360(today)],
+    ["TicketFacil", () => syncTicketFacil(today)],
+    ["IngressoNacional", () => syncIngressoNacional(today)],
+    ["MultiplanHall", () => syncMultiplanHall(today)],
+    ["TheatroPedro2", () => syncTheatroPedro2(today)],
+    ["MinhaEntrada", () => syncMinhaEntrada(today)],
+    ["Q2Ingressos", () => syncQ2Ingressos(today)],
+    ["GuicheWeb", () => syncGuicheWeb(today)],
+    ["ZigTickets", () => syncZigTickets(today)],
+    ["Articket", () => syncArticket(today)],
+    ["BolaShow", () => syncBolaShow(today)],
+    ["Fever", () => syncFever(today)],
+    ["SesiSp", () => syncSesiSp(today)],
+    ["ClubeDoIngresso", () => syncClubeDoIngresso(today)],
+    ["CorridasBr", () => syncCorridasBr(today)],
+  ];
+  const resultados = await Promise.allSettled(fontes.map(([, run]) => run()));
+  resultados.forEach((r, i) => {
+    const ok = r.status === "fulfilled";
+    recordSourceRun(fontes[i][0], today, ok ? r.value : 0, ok);
+  });
   // Fonte que quebra não pode sumir em silêncio: cada falha vira log e tudo falhando sai com erro.
   if (falhasDaRodada(resultados) === resultados.length) process.exitCode = 1;
   pruneEventsBefore(today);
   pruneDigestRunsBefore(today);
+  pruneSourceRunsBefore(addDays(today, -30));
+  pruneOrphanReminders();
+  await alertaFontes(today);
+  await lembraFavoritos(today);
   pruneItemsBefore(new Date(Date.now() - 60 * 86_400_000).toISOString());
   // Foco exclusivo em Franca e microregião imediata.
   pruneDisallowedCities(REGION_CITIES.map(norm));

@@ -15,7 +15,7 @@ beforeEach(() => db.exec("DELETE FROM items;"));
 test("resumo cortado em 500 não quebra um emoji ao meio", async () => {
   stubFetch(
     async () =>
-      new Response(feed("a".repeat(499) + "🎸" + "fim"), {
+      new Response(feed(`${"a".repeat(499)}🎸fim`), {
         headers: { "content-type": "application/rss+xml" },
       }),
   );

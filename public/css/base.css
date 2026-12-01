@@ -4,10 +4,11 @@
   --bg-2: #0d1130;
   --text: #eef0ff;
   --muted: #a9aed6;
-  --line: rgb(255 255 255 / 0.1);
-  --line-strong: rgb(255 255 255 / 0.22);
+  --fg-rgb: 255 255 255;
+  --line: rgb(var(--fg-rgb) / 0.1);
+  --line-strong: rgb(var(--fg-rgb) / 0.22);
   --glass: rgb(20 24 58 / 0.48);
-  --glass-hi: rgb(255 255 255 / 0.07);
+  --glass-hi: rgb(var(--fg-rgb) / 0.07);
   --accent: #4fffe0;
   --accent-2: #ff4fd8;
   --accent-3: #7c5cff;
@@ -19,6 +20,32 @@
   --shadow: 0 10px 40px rgb(0 0 0 / 0.45);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Sora", var(--font);
+  --glow: #1a1f5c;
+  --field: rgb(0 0 0 / 0.25);
+  --label: #d6dbff;
+  --popup: rgb(13 17 48 / 0.92);
+  --free-text: var(--free);
+}
+
+/* Tema claro: theme.js põe data-theme no <html> antes do primeiro paint. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5fb;
+  --bg-2: #e6e8f5;
+  --text: #141838;
+  --muted: #4a5072;
+  --fg-rgb: 20 24 58;
+  --glass: rgb(255 255 255 / 0.72);
+  --glass-hi: rgb(255 255 255 / 0.6);
+  --accent: #007a69;
+  --accent-2: #b0168f;
+  --accent-3: #5a3fd6;
+  --shadow: 0 10px 30px rgb(20 24 58 / 0.12);
+  --glow: #dfe3ff;
+  --field: rgb(255 255 255 / 0.85);
+  --label: #2c3260;
+  --popup: rgb(255 255 255 / 0.96);
+  --free-text: #11743f;
 }
 
 * {
@@ -30,7 +57,7 @@ body {
 }
 body {
   background:
-    radial-gradient(1200px 800px at 10% -10%, #1a1f5c 0%, transparent 60%),
+    radial-gradient(1200px 800px at 10% -10%, var(--glow) 0%, transparent 60%),
     var(--bg);
   color: var(--text);
   font: 15px / 1.5 var(--font);
@@ -155,7 +182,7 @@ select {
   border-radius: var(--radius);
   box-shadow:
     var(--shadow),
-    inset 0 1px 0 rgb(255 255 255 / 0.08);
+    inset 0 1px 0 rgb(var(--fg-rgb) / 0.08);
 }
 
 /* Topbar */
@@ -217,7 +244,7 @@ select {
   align-items: center;
   padding: 4px 12px;
   border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 0.05);
+  background: rgb(var(--fg-rgb) / 0.05);
   border: 1px solid var(--line);
   min-width: 68px;
 }
@@ -274,4 +301,12 @@ select {
     opacity: 0;
     transform: translateY(8px);
   }
+}
+
+/* Ajustes do tema claro que dependem de componentes acima. */
+:root[data-theme="light"] .aurora span {
+  opacity: 0.12;
+}
+:root[data-theme="light"] .map-tiles {
+  filter: none;
 }

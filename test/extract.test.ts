@@ -1,5 +1,4 @@
 import { beforeEach, expect, test } from "bun:test";
-import { env } from "../src/config/env.ts";
 import { db, eventsOn, insertItem, pendingItems } from "../src/db.ts";
 import { extractEvents } from "../src/extract.ts";
 import { json, stubFetch } from "./fetch.ts";

@@ -22,6 +22,13 @@ const mapsDir = (it) =>
     : null);
 
 /** Link "adicionar ao Google Agenda" (sem OAuth: é só um template de URL). */
+/** Abre o bot com /start lembrar_<id>: ele avisa na véspera. Só eventos. */
+export function reminderUrl(it, bot = state.catalog?.botUsername) {
+  if (!bot || it.kind !== "evento" || !/^[a-f0-9]{8,64}$/i.test(it.id))
+    return null;
+  return `https://t.me/${encodeURIComponent(bot)}?start=lembrar_${it.id}`;
+}
+
 export function calendarUrl(it) {
   if (!it.date) return null;
   const d = it.date.replaceAll("-", "");
@@ -152,6 +159,7 @@ export function openDetail(it, { keepFocus = false } = {}) {
         link(it.trailer, "▶️ Trailer"),
         link(mapsDir(it), "🚗 Como chegar"),
         link(calendarUrl(it), "🗓️ Pôr na agenda"),
+        link(reminderUrl(it), "🔔 Lembrar no Telegram"),
         h(
           "button",
           {

@@ -2,11 +2,15 @@ import { env } from "./config/env.ts";
 import { norm } from "./config/region.ts";
 import { topic } from "./config/topic.ts";
 import {
+  addReminder,
   type ChatPreferences,
   type Event,
   eventsBetween,
   eventsOn,
   getChatPreferences,
+  getEvent,
+  remindersFor,
+  removeReminder,
   setChatPreferences,
 } from "./db.ts";
 import {
@@ -69,7 +73,55 @@ export function handleCommand(
 ): BotResponse[] {
   const prefs = getChatPreferences(chatId);
 
+  // Link "Lembrar no Telegram" do site abre o bot com /start lembrar_<id>.
+  const deepLink = /^lembrar_([a-f0-9]{8,64})$/i.exec(cmd.args[0] ?? "");
+  if (cmd.command === "start" && deepLink)
+    return handleCommand(
+      { command: "lembrar", args: [deepLink[1]] },
+      chatId,
+      nowIso,
+    );
+
   switch (cmd.command) {
+    case "lembrar": {
+      const id = cmd.args[0]?.toLowerCase();
+      const ev = id ? getEvent(id) : null;
+      if (!ev)
+        return [{ text: "⚠️ Rolê não encontrado. Use o botão 🔔 no site." }];
+      const novo = addReminder(chatId, ev.id);
+      return [
+        {
+          text: `🔔 ${novo ? "Combinado" : "Já estava anotado"}: aviso na véspera de *${mdSafe(ev.title)}* (${humanDay(ev.date)}).\nPara cancelar: /esquecer ${ev.id}`,
+        },
+      ];
+    }
+
+    case "esquecer": {
+      const id = cmd.args[0]?.toLowerCase() ?? "";
+      return [
+        {
+          text: removeReminder(chatId, id)
+            ? "🔕 Lembrete cancelado."
+            : "⚠️ Não havia lembrete com esse código. Veja /lembretes.",
+        },
+      ];
+    }
+
+    case "lembretes": {
+      const evs = remindersFor(chatId);
+      if (!evs.length)
+        return [
+          {
+            text: "🔔 Nenhum lembrete. No site, abra um rolê e toque em 🔔 Lembrar no Telegram.",
+          },
+        ];
+      const rows = evs.map(
+        (ev) =>
+          `• ${mdSafe(ev.title)} — ${humanDay(ev.date)}\n  /esquecer ${ev.id}`,
+      );
+      return [{ text: `🔔 *Seus lembretes*\n\n${rows.join("\n")}` }];
+    }
+
     case "start":
     case "ajuda":
     case "help": {
@@ -80,6 +132,7 @@ export function handleCommand(
         "/semana — Agenda dos próximos 7 dias",
         "/categoria show|teatro|cinema|comedia|infantil|esporte|festa|gastronomia|cultura|outros|todas — Filtra por categoria",
         "/silenciar <cidade> — Alterna o silenciamento de uma cidade",
+        "/lembretes — Rolês que vou te lembrar na véspera",
         "",
         `📍 Cidades silenciadas: ${prefs.silenced_cities.length ? prefs.silenced_cities.map(mdSafe).join(", ") : "nenhuma"}`,
         `🎭 Categorias filtradas: ${prefs.filter_categories.length ? prefs.filter_categories.join(", ") : "todas"}`,

@@ -28,6 +28,7 @@ export const DEFAULT_FILTERS = {
   maxKm: 0, // 0 = sem limite
   sort: "data", // data | distancia | preco
   onlyFav: false,
+  onlyNew: false,
 };
 
 // Opções do slider de distância; o hash só aceita estas (0 = sem limite).

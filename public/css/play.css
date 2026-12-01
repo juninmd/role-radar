@@ -23,7 +23,7 @@
   place-items: center;
   margin-top: 12px;
   border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 0.25);
+  background: var(--field);
   border: 1px dashed var(--line-strong);
   padding: 16px;
   text-align: center;
@@ -79,7 +79,7 @@
   place-items: center;
   background: conic-gradient(
     var(--accent) calc(var(--p) * 1%),
-    rgb(255 255 255 / 0.08) 0
+    rgb(var(--fg-rgb) / 0.08) 0
   );
   position: relative;
 }

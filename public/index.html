@@ -3,10 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#070914">
+  <script src="/js/theme.js"></script>
   <title>Rolê Radar</title>
   <meta name="description" content="Todos os rolês de Franca, Ribeirão Preto e região (até 100 km) num só lugar: lista por dia com fotos, mapa e um modo que decide por você.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Rolê Radar">
+  <meta property="og:title" content="Rolê Radar: o que fazer em Franca e região">
+  <meta property="og:description" content="Shows, teatro, cinema e festas em Franca, Ribeirão Preto e região, num só lugar: lista por dia, mapa e um modo que decide por você.">
+  <meta property="og:url" content="{{origin}}/">
+  <meta property="og:image" content="{{origin}}/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Rolê Radar: shows, teatro, cinema e festas em Franca, Ribeirão e região">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
@@ -34,6 +48,7 @@
     <ul class="stats" id="stats" aria-label="Resumo"></ul>
     <div class="top-actions">
       <button class="btn ghost" id="locate" type="button" aria-pressed="false">📍 Perto de mim</button>
+      <button class="btn ghost icon-only" id="theme" type="button" aria-label="Tema claro">🌙</button>
       <button class="btn ghost" id="share" type="button">🔗 Compartilhar<span class="hide-sm"> filtros</span></button>
       <button class="btn ghost only-mobile" id="toggle-filters" type="button" aria-controls="filters" aria-expanded="false">⚙️ Filtros</button>
     </div>

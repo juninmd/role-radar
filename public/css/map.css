@@ -41,7 +41,7 @@
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
-  background: rgb(255 255 255 / 0.03);
+  background: rgb(var(--fg-rgb) / 0.03);
   cursor: pointer;
 }
 .mini:hover {
@@ -89,7 +89,7 @@
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip,
 .leaflet-tooltip {
-  background: rgb(13 17 48 / 0.92);
+  background: var(--popup);
   color: var(--text);
   border: 1px solid var(--line-strong);
   backdrop-filter: blur(10px);
@@ -100,7 +100,7 @@
   border-color: var(--line);
 }
 .leaflet-container .leaflet-control-attribution {
-  background: rgb(7 9 20 / 0.7);
+  background: var(--popup);
   color: var(--muted);
 }
 .pop {
