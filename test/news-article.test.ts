@@ -1,5 +1,4 @@
 import { beforeEach, expect, test } from "bun:test";
-import { env } from "../src/config/env.ts";
 import {
   db,
   eventsBetween,

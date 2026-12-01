@@ -23,6 +23,7 @@ export function card(it, { compact = false, onPick = null } = {}) {
         onclick: () => (onPick ? onPick(it) : openDetail(it)),
         // O rótulo substitui o conteúdo: sem data, cidade e preço, quem usa leitor de tela não os ouve.
         "aria-label": `${onPick ? "Escolher" : "Detalhes de"} ${it.title}, ${[
+          it.isNew && "novo no radar",
           it.date ? humanDay(it.date, today) : "sempre aberto",
           it.time,
           it.city,
@@ -48,6 +49,7 @@ export function card(it, { compact = false, onPick = null } = {}) {
           "div",
           { class: "badges" },
           it.daysAhead === 0 ? h("span", { class: "badge hot" }, "HOJE") : null,
+          it.isNew ? h("span", { class: "badge new" }, "NOVO") : null,
           it.priceMin === 0
             ? h("span", { class: "badge free" }, "GRÁTIS")
             : null,

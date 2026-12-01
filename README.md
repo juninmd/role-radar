@@ -58,9 +58,9 @@ Dois modos: **Sorteio** (quiz de com quem, vibe, quando, orçamento e distância
 
 <p align="center"><img src="docs/screenshots/mobile.webp" alt="Dashboard no celular" width="320"></p>
 
-**Também tem:** busca e filtros (tipo, quando, período, vibe, cidade, preço, distância, favoritos), tudo no hash da URL para compartilhar o link já filtrado; favoritos no `localStorage`; "Perto de mim"; e exportação da agenda em `.ics`.
+**Também tem:** busca e filtros (tipo, quando, período, vibe, cidade, preço, distância, favoritos, só novidades), tudo no hash da URL para compartilhar o link já filtrado; selo **NOVO** no que entrou nas últimas 24h; favoritos no `localStorage`; "Perto de mim"; tema claro e escuro (segue o sistema, com botão para trocar); instalável como app (PWA), abrindo a última lista sem internet; prévia com imagem ao compartilhar o link; e agenda `.ics` para baixar ou assinar, recortada pelo filtro atual.
 
-**Rotas:** `/` (app), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook), `/health`.
+**Rotas:** `/` (app), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health`.
 
 > Os prints usam dados de exemplo gerados localmente.
 
@@ -74,7 +74,10 @@ No modo `--loop` (`bun start`), o bot faz long polling para os chats de `TELEGRA
 | `/semana` | agenda dos próximos 7 dias |
 | `/categoria show\|teatro\|cinema\|…\|todas` | escolhe as categorias |
 | `/silenciar <cidade>` | liga/desliga uma cidade |
+| `/lembretes` | rolês que o bot vai lembrar na véspera (`/esquecer <id>` cancela) |
 | `/ajuda` | comandos e preferências salvas |
+
+No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lembrete pronto (precisa de `TELEGRAM_BOT_USERNAME`). O digest diário também avisa quando uma fonte que trazia eventos fica dois dias seguidos sem nenhum.
 
 ## Fontes
 
@@ -120,6 +123,8 @@ Copie `.env.example` para `.env` (o Bun carrega sozinho). Todas as variáveis s�
 | `LITELLM_MODEL` | `cloud/auto` | modelo da curadoria |
 | `TELEGRAM_BOT_TOKEN` | — | sem token, o digest vai para o console |
 | `TELEGRAM_CHAT_IDS` | — | chat ids separados por vírgula |
+| `TELEGRAM_BOT_USERNAME` | — | @ do bot, sem o `@`; liga o botão "Lembrar no Telegram" do site |
+| `PUBLIC_URL` | — | endereço público do dashboard para a prévia de link; vazio usa o Host da requisição |
 | `CRON_INGESTION` / `CRON_DIGEST` | `*/30 * * * *` / `0 11 * * *` | agendas do `--loop` (UTC; 11h UTC = 8h BRT) |
 | `DB_PATH` | `./data/store.db` | arquivo SQLite |
 | `PORT` | `3000` | porta do dashboard |

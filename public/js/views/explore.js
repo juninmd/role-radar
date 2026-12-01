@@ -1,4 +1,4 @@
-import { weekendDays } from "../data.js";
+import { icsQuery, weekendDays } from "../data.js";
 import { openDetail } from "../detail.js";
 import { setFilters, setLayout, state, toggleFav } from "../state.js";
 import {
@@ -61,7 +61,13 @@ export function row(it) {
       h(
         "span",
         { class: "row-text" },
-        h("span", { class: "row-title" }, it.title),
+        h(
+          "span",
+          { class: "row-title" },
+          it.isNew ? h("span", { class: "badge new" }, "NOVO") : null,
+          it.isNew ? " " : null,
+          it.title,
+        ),
         h(
           "span",
           { class: "row-meta muted" },
@@ -204,6 +210,28 @@ function block(list) {
       );
 }
 
+function icsLinks() {
+  const q = icsQuery(state.filters, state.favs);
+  const path = `/agenda.ics${q ? `?${q}` : ""}`;
+  return [
+    h(
+      "a",
+      { class: "btn small ghost", href: path, download: "role-radar.ics" },
+      q ? "📅 Agenda do filtro (.ics)" : "📅 Baixar agenda (.ics)",
+    ),
+    // webcal:// abre o "assinar calendário": o app busca de novo sozinho.
+    h(
+      "a",
+      {
+        class: "btn small ghost",
+        href: `webcal://${location.host}${path}`,
+        title: "Assinar: o calendário atualiza sozinho",
+      },
+      "🔁 Assinar",
+    ),
+  ];
+}
+
 export function renderExplore(root, items) {
   const today = state.catalog.today;
   // Filtro novo volta à primeira página; trocar de formato mantém.
@@ -272,12 +300,8 @@ export function renderExplore(root, items) {
           { class: "muted small" },
           `${items.length} ${items.length === 1 ? "rolê" : "rolês"}`,
         ),
-        // Agenda inteira num arquivo: importa no Google, Apple ou Outlook.
-        h(
-          "a",
-          { class: "btn small ghost", href: "/agenda.ics" },
-          "📅 Baixar agenda (.ics)",
-        ),
+        // Agenda num arquivo (Google, Apple, Outlook), recortada pelo filtro.
+        ...icsLinks(),
       ),
       body,
       items.length > shown

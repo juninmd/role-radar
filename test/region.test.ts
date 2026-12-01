@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { inRegion, norm } from "../src/config/region.ts";
+import { inRegion } from "../src/config/region.ts";
 
 // Região decide cada evento de cada fonte: acento, caixa e espaço não podem mudar o resultado.
 test("cidade da região é aceita independente de acento, caixa e espaço nas bordas", () => {

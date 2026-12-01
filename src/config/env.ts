@@ -19,6 +19,14 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
 
+  // @ do bot sem o "@": liga o botão "Lembrar no Telegram" do site.
+  telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME ?? "")
+    .trim()
+    .replace(/^@/, ""),
+
+  // Endereço público do dashboard (https://…) para as metas og:; vazio = Host da requisição.
+  publicUrl: (process.env.PUBLIC_URL ?? "").trim(),
+
   cronIngestion: process.env.CRON_INGESTION ?? "*/30 * * * *",
   // PORT vazia cai no padrão: Number("") é 0, e a porta 0 é escolhida pelo SO.
   port: num(process.env.PORT, 3000),

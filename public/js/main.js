@@ -16,7 +16,7 @@ import {
   subscribe,
   VIEWS,
 } from "./state.js";
-import { h, toast } from "./util.js";
+import { h, store, toast } from "./util.js";
 import { resetDuel } from "./views/duel.js";
 import { dayStrip, renderExplore } from "./views/explore.js";
 import { renderMap } from "./views/map.js";
@@ -87,6 +87,7 @@ function renderStats(visible) {
     stat(ev.filter((it) => it.date === today).length, "hoje"),
     stat(ev.filter((it) => wknd.includes(it.date)).length, "no fds"),
     stat(ev.filter((it) => it.priceMin === 0).length, "grátis"),
+    stat(ev.filter((it) => it.isNew).length, "novos"),
     stat(visible, "no filtro"),
   );
   // Horário da coleta é de Franca: sem timeZone, quem está fora de UTC-3 lia outra hora.
@@ -252,6 +253,30 @@ $("share").addEventListener("click", async () => {
     toast(location.href);
   }
 });
+
+// Tema: theme.js já aplicou o salvo (ou o do sistema); o botão alterna e grava.
+function paintThemeBtn() {
+  const light = document.documentElement.dataset.theme === "light";
+  $("theme").textContent = light ? "☀️" : "🌙";
+  $("theme").setAttribute("aria-label", light ? "Tema escuro" : "Tema claro");
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", light ? "#f4f5fb" : "#070914");
+}
+$("theme").addEventListener("click", () => {
+  const next =
+    document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  store.set("rr:theme", next);
+  paintThemeBtn();
+});
+paintThemeBtn();
+
+// PWA: instala na tela inicial e abre a última lista sem internet.
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("/sw.js")
+    .catch((err) => console.warn("service worker:", err));
 
 $("toggle-filters").addEventListener("click", () => {
   const open = $("filters").classList.toggle("open");

@@ -12,11 +12,19 @@ const slug = (t) =>
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .toLowerCase();
 
+const DAY_MS = 86_400_000;
+export const isFresh = (createdAt, now) => {
+  const age = Date.parse(now) - Date.parse(createdAt);
+  return Number.isFinite(age) && age >= 0 && age < DAY_MS;
+};
+
 /** Eventos, filmes em cartaz e lugares fixos viram um formato só. */
 export function toItems(cat) {
   const events = cat.events.map((e) => ({
     ...e,
     kind: "evento",
+    // Entrou no radar nas últimas 24h (selo "novo" e filtro "só novidades").
+    isNew: isFresh(e.createdAt, cat.generatedAt),
     description: null,
     mapsUrl: null,
   }));
@@ -144,6 +152,7 @@ export function applyFilters(items, f, today, favs) {
     (it) =>
       f.kinds.includes(it.kind) &&
       (!f.onlyFav || favs.has(it.id)) &&
+      (!f.onlyNew || it.isNew) &&
       (!f.cats.length || f.cats.includes(it.category)) &&
       (!f.cities.length || f.cities.includes(it.city)) &&
       (!f.periods.length ||
@@ -168,4 +177,20 @@ export function applyFilters(items, f, today, favs) {
     preco: (a, b) => (a.priceMin ?? 1e9) - (b.priceMin ?? 1e9) || byDate(a, b),
   };
   return out.sort(sorters[f.sort] ?? byDate);
+}
+
+/**
+ * Query do /agenda.ics a partir dos filtros que fazem sentido numa agenda
+ * assinada (cidade, vibe, preço, favoritos). Data relativa ("hoje") não entra.
+ */
+export function icsQuery(f, favs) {
+  const p = new URLSearchParams();
+  if (f.onlyFav) p.set("ids", [...favs].join(","));
+  if (f.cities.length) p.set("cidade", f.cities.join(","));
+  if (f.cats.length) p.set("cat", f.cats.join(","));
+  if (f.price !== "qualquer") {
+    p.set("preco", f.price);
+    if (f.unknownPrice) p.set("semPreco", "1");
+  }
+  return p.toString();
 }

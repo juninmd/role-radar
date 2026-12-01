@@ -199,6 +199,15 @@ export function renderFilters(root, visibleCount) {
       chip("fav", "⭐ só favoritos", f.onlyFav, () =>
         setFilters({ onlyFav: !f.onlyFav }),
       ),
+      chip(
+        "new",
+        [
+          "🆕 só novidades ",
+          h("small", {}, state.items.filter((it) => it.isNew).length),
+        ],
+        f.onlyNew,
+        () => setFilters({ onlyNew: !f.onlyNew }),
+      ),
     ),
   );
 }

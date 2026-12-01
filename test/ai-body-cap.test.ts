@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { chat } from "../src/ai.ts";
-import { env } from "../src/config/env.ts";
 import { stubFetch } from "./fetch.ts";
 
 const CHUNKS = 128; // 8 MB em pedaços de 64 KB
@@ -24,18 +23,16 @@ function hugeReply(status: number, head: string) {
   return pulls;
 }
 
-{
-  test(`resposta de sucesso gigante não é lida até o fim`, async () => {
-    const pulls = hugeReply(200, "{");
-    await expect(chat("s", "u")).rejects.toThrow();
-    expect(pulls[0]).toBeLessThan(CHUNKS);
-  });
+test(`resposta de sucesso gigante não é lida até o fim`, async () => {
+  const pulls = hugeReply(200, "{");
+  await expect(chat("s", "u")).rejects.toThrow();
+  expect(pulls[0]).toBeLessThan(CHUNKS);
+});
 
-  test(`erro gigante não vira mensagem gigante`, async () => {
-    const pulls = hugeReply(500, "x");
-    const err = await chat("s", "u").catch((e: Error) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message.length).toBeLessThan(2_000);
-    expect(pulls[0]).toBeLessThan(CHUNKS);
-  });
-}
+test(`erro gigante não vira mensagem gigante`, async () => {
+  const pulls = hugeReply(500, "x");
+  const err = await chat("s", "u").catch((e: Error) => e);
+  expect(err).toBeInstanceOf(Error);
+  expect((err as Error).message.length).toBeLessThan(2_000);
+  expect(pulls[0]).toBeLessThan(CHUNKS);
+});

@@ -46,6 +46,19 @@ db.exec(`
     block TEXT NOT NULL,
     PRIMARY KEY (date, block)
   );
+  CREATE TABLE IF NOT EXISTS source_runs (
+    name   TEXT NOT NULL,
+    date   TEXT NOT NULL,
+    count  INTEGER NOT NULL,
+    ok     INTEGER NOT NULL,
+    PRIMARY KEY (name, date)
+  );
+  CREATE TABLE IF NOT EXISTS reminders (
+    chat_id   TEXT NOT NULL,
+    event_id  TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (chat_id, event_id)
+  );
   CREATE TABLE IF NOT EXISTS chat_preferences (
     chat_id            TEXT PRIMARY KEY,
     silenced_cities    TEXT NOT NULL DEFAULT '',
@@ -653,4 +666,106 @@ export function markDigested(ids: string[]): void {
     for (const id of list) stmt.run(id);
   });
   tx(ids);
+}
+
+// ---- Saúde das fontes ----
+
+/** Resultado de uma fonte no dia; a última rodada do dia vale. */
+export function recordSourceRun(
+  name: string,
+  date: string,
+  count: number,
+  ok: boolean,
+): void {
+  db.prepare(
+    `INSERT INTO source_runs (name, date, count, ok) VALUES (?1, ?2, ?3, ?4)
+     ON CONFLICT(name, date) DO UPDATE SET
+       count = MAX(count, excluded.count), ok = MAX(ok, excluded.ok)`,
+  ).run(name, date, count, ok ? 1 : 0);
+}
+
+/**
+ * Fontes que trouxeram algo antes, mas zeraram (ou falharam) nos últimos
+ * `dias` dias registrados. Fonte que sempre volta vazia não é "quebrada".
+ */
+export function brokenSources(
+  today: string,
+  dias = 2,
+): { name: string; lastOk: string | null }[] {
+  const rows = db
+    .query<{ name: string; date: string; count: number; ok: number }, [string]>(
+      "SELECT name, date, count, ok FROM source_runs WHERE date <= ?1 ORDER BY name, date DESC",
+    )
+    .all(today);
+  const porFonte = new Map<string, typeof rows>();
+  for (const r of rows)
+    porFonte.set(r.name, [...(porFonte.get(r.name) ?? []), r]);
+  const out: { name: string; lastOk: string | null }[] = [];
+  for (const [name, runs] of porFonte) {
+    const recentes = runs.slice(0, dias);
+    if (recentes.length < dias || recentes[0].date !== today) continue;
+    if (recentes.some((r) => r.ok && r.count > 0)) continue;
+    const bom = runs.find((r) => r.ok && r.count > 0);
+    if (!bom) continue;
+    out.push({ name, lastOk: bom.date });
+  }
+  return out;
+}
+
+export function pruneSourceRunsBefore(date: string): void {
+  db.prepare("DELETE FROM source_runs WHERE date < ?").run(date);
+}
+
+// ---- Lembretes de favoritos (bot) ----
+
+export function addReminder(chatId: string, eventId: string): boolean {
+  const { changes } = db
+    .prepare(
+      "INSERT OR IGNORE INTO reminders (chat_id, event_id, created_at) VALUES (?, ?, ?)",
+    )
+    .run(chatId, eventId, new Date().toISOString());
+  return changes > 0;
+}
+
+export function removeReminder(chatId: string, eventId: string): boolean {
+  return (
+    db
+      .prepare("DELETE FROM reminders WHERE chat_id = ? AND event_id = ?")
+      .run(chatId, eventId).changes > 0
+  );
+}
+
+export function getEvent(id: string): Event | null {
+  return (
+    db.query<Event, [string]>("SELECT * FROM events WHERE id = ?").get(id) ??
+    null
+  );
+}
+
+/** Lembretes de um chat com o evento ainda no banco, por data. */
+export function remindersFor(chatId: string): Event[] {
+  return db
+    .query<Event, [string]>(
+      `SELECT e.* FROM reminders r JOIN events e ON e.id = r.event_id
+       WHERE r.chat_id = ? ORDER BY e.date, e.time, e.title`,
+    )
+    .all(chatId);
+}
+
+/** Pares (chat, evento) cujo evento começa em `date`. */
+export function remindersOn(date: string): { chat_id: string; event: Event }[] {
+  return db
+    .query<Event & { chat_id: string }, [string]>(
+      `SELECT r.chat_id AS chat_id, e.* FROM reminders r
+       JOIN events e ON e.id = r.event_id WHERE e.date = ?`,
+    )
+    .all(date)
+    .map(({ chat_id, ...event }) => ({ chat_id, event: event as Event }));
+}
+
+/** Lembrete de evento que já saiu do banco (passou) não serve mais. */
+export function pruneOrphanReminders(): void {
+  db.exec(
+    "DELETE FROM reminders WHERE event_id NOT IN (SELECT id FROM events)",
+  );
 }
