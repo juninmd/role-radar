@@ -128,7 +128,8 @@ export function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   const v = p.get("v");
   if (v && VIEWS.some((x) => x.id === v)) state.view = v;
-  else if (v && LEGACY[v]) {
+  // Object.hasOwn: "#v=constructor" pegava Object.prototype e quebrava a tela.
+  else if (v && Object.hasOwn(LEGACY, v)) {
     const old = LEGACY[v];
     state.view = old.view;
     if (old.layout) state.layout = old.layout;
