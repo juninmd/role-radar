@@ -137,7 +137,7 @@ export function parseEventLd(html: string): Omit<PageMeta, "image"> {
   };
 }
 
-const ogImage = (html: string) => {
+const ogImage = (html: string, base: string) => {
   const m =
     html.match(
       /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
@@ -145,8 +145,15 @@ const ogImage = (html: string) => {
     html.match(
       /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i,
     );
-  const img = m?.[1] ?? null;
-  return img?.startsWith("http") ? img : null;
+  const raw = m?.[1]?.replaceAll("&amp;", "&");
+  if (!raw) return null;
+  // og:image relativo ("/media/capa.jpg") resolve pela página; não-http(s) não entra.
+  try {
+    const u = new URL(raw, base);
+    return /^https?:$/.test(u.protocol) ? u.href : null;
+  } catch {
+    return null;
+  }
 };
 
 /** Fetch a page and pull og:image + schema.org/Event. Never throws. */
@@ -159,7 +166,7 @@ export async function fetchPageMeta(url: string): Promise<PageMeta> {
     });
     if (!res.ok) return { ...VAZIO };
     const html = await readCapped(res, MAX_HTML);
-    return { ...parseEventLd(html), image: ogImage(html) };
+    return { ...parseEventLd(html), image: ogImage(html, url) };
   } catch {
     return { ...VAZIO };
   }
