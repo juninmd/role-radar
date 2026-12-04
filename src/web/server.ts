@@ -96,7 +96,8 @@ export function filterIcsEvents(
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 300);
-  const ids = new Set(lista("ids"));
+  // ?ids= vazio (favoritos sem nada salvo) = agenda vazia, não agenda inteira.
+  const ids = params.has("ids") ? new Set(lista("ids")) : null;
   const cidades = new Set(lista("cidade"));
   const cats = new Set(lista("cat"));
   const preco = params.get("preco");
@@ -104,7 +105,7 @@ export function filterIcsEvents(
   const semPreco = params.get("semPreco") === "1";
   return events.filter(
     (e) =>
-      (!ids.size || ids.has(e.id)) &&
+      (!ids || ids.has(e.id)) &&
       (!cidades.size || cidades.has(e.city ?? "")) &&
       (!cats.size || cats.has(e.category)) &&
       (!preco ||
