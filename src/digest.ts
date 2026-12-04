@@ -186,8 +186,13 @@ const gcalStamp = (date: string, time: string | null, plusH = 0) => {
  */
 export function calendarUrl(ev: Event): string {
   const ini = gcalStamp(ev.date, ev.time);
+  // Evento com horário e vários dias: o fim cai no último dia, não no primeiro.
   const fim = ev.time
-    ? gcalStamp(ev.date, ev.time, 3)
+    ? gcalStamp(
+        ev.end_date && ev.end_date > ev.date ? ev.end_date : ev.date,
+        ev.time,
+        3,
+      )
     : addDays(ev.end_date ?? ev.date, 1).replace(/-/g, "");
   const q = new URLSearchParams({
     action: "TEMPLATE",
