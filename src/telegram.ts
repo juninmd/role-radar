@@ -193,6 +193,19 @@ export async function sendTelegramTo(
   text: string,
   buttons?: TelegramButton[][],
 ): Promise<boolean> {
+  // Telegram recusa mensagem acima de 4096 caracteres: a agenda de 7 dias é dividida.
+  const partes = split(text, 3800);
+  if (partes.length > 1) {
+    let ok = true;
+    for (let i = 0; i < partes.length; i++)
+      ok =
+        (await sendTelegramTo(
+          chatId,
+          partes[i] as string,
+          i === partes.length - 1 ? buttons : undefined,
+        )) && ok;
+    return ok;
+  }
   let res = await send(chatId, text, "Markdown", buttons);
   if (res.status === 400) res = await send(chatId, text, undefined, buttons);
   if (!res.ok) console.error(`[telegram] ${res.status}: ${await res.text()}`);
