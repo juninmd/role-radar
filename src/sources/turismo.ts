@@ -44,8 +44,8 @@ export async function syncTurismo(today: string): Promise<number> {
       // A agenda tem cadastros com término anterior ao início; nesses, ignora o fim.
       const end = rawEnd && rawEnd >= start ? rawEnd : null;
       // Evento de vários dias já em andamento aparece com a data de hoje.
-      const date = end && start < today && end >= today ? today : start;
-      if (date < today) continue;
+      // Em andamento vale até o último dia; o catálogo mostra como hoje.
+      if ((end ?? start) < today) continue;
 
       const slug = card.match(/\/detalhe_evento\?slug=([^"]+)"/)?.[1];
       const venue = decode(
@@ -54,7 +54,8 @@ export async function syncTurismo(today: string): Promise<number> {
       const img = card.match(/<img src="(\/uploads\/[^"]+)"/)?.[1];
       upsertEvent({
         title,
-        date,
+        date: start,
+        end_date: end,
         time: null,
         venue: venue || null,
         city: "Franca",
