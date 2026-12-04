@@ -48,7 +48,12 @@ function eventLines(e: CatalogEvent, dtstamp: string): string[] {
   const start = new Date(`${e.date}T${timed ? e.time : "00:00"}:00Z`);
   if (timed) {
     lines.push(`DTSTART:${local(start)}`);
-    lines.push(`DTEND:${local(new Date(start.getTime() + TIMED_DURATION_MS))}`);
+    // Evento com horário e vários dias: o fim cai no último dia, na mesma duração.
+    const fim =
+      e.endDate && e.endDate > e.date
+        ? new Date(`${e.endDate}T${e.time}:00Z`)
+        : start;
+    lines.push(`DTEND:${local(new Date(fim.getTime() + TIMED_DURATION_MS))}`);
   } else {
     // DTEND de dia inteiro é exclusivo: o último dia precisa de +1.
     const last = new Date(`${e.endDate ?? e.date}T00:00:00Z`);
