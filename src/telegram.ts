@@ -119,6 +119,8 @@ export async function sendTelegramAlbum(
     return true;
   }
   if (!imgs.length) return sendTelegram(caption);
+  // sendMediaGroup exige 2 a 10 fotos: com uma só, o álbum falhava e o pôster sumia.
+  if (imgs.length === 1) return sendTelegramPhoto(caption, imgs[0] as string);
 
   let delivered = true;
   for (const chatId of env.telegramChatIds) {
