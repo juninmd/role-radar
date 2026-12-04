@@ -475,7 +475,9 @@ export async function digest(): Promise<void> {
     if (!Object.values(campos).some(Boolean)) continue;
     enrichEvent(ev.id, campos);
     ev.price ??= d.price;
-    ev.time ??= d.time;
+    // Horário de página externa só entra se for HH:MM válido ("25:00" quebrava o calendário).
+    if (!ev.time && d.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.time))
+      ev.time = d.time;
     ev.description ??= d.description;
     ev.end_time ??= d.end_time;
     ev.age_rating ??= d.age_rating;
