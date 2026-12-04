@@ -41,7 +41,7 @@ export async function syncMinhaEntrada(today: string): Promise<number> {
           card.match(/<h4[^>]*>([\s\S]*?)<\/h4>/)?.[1] ?? "",
         );
         const when = card.match(
-          /(\d{2})\/(\d{2})\/(\d{4})(?:\s*-\s*(\d{2}:\d{2}))/,
+          /(\d{2})\/(\d{2})\/(\d{4})(?:\s*-\s*(\d{2}:\d{2}))?/,
         );
         if (!href || !title || !when) continue;
         const date = `${when[3]}-${when[2]}-${when[1]}`;
