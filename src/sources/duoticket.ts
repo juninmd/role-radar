@@ -95,7 +95,9 @@ async function detail(url: string) {
     if (!box) {
       return {
         title: title || null,
-        description: cleanDesc ? cleanDesc.slice(0, 300) : null,
+        description: cleanDesc
+          ? Array.from(cleanDesc).slice(0, 300).join("")
+          : null,
         price,
       };
     }
@@ -110,7 +112,9 @@ async function detail(url: string) {
         hm && Number(hm[1]) < 24 && Number(hm[2] ?? 0) < 60
           ? `${hm[1].padStart(2, "0")}:${hm[2] ?? "00"}`
           : null,
-      description: cleanDesc ? cleanDesc.slice(0, 300) : null,
+      description: cleanDesc
+        ? Array.from(cleanDesc).slice(0, 300).join("")
+        : null,
       price,
     };
   } catch (err) {
