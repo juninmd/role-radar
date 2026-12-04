@@ -41,7 +41,12 @@ export function eventoLd(html: string): LdEvent | null {
   )) {
     try {
       const dados = JSON.parse(bruto) as LdEvent | LdEvent[];
-      const ev = [dados].flat().find((d) => d?.["@type"] === "Event");
+      // Subtipos (MusicEvent etc.) também são Event no schema.org.
+      const ev = [dados]
+        .flat()
+        .find((d) =>
+          [d?.["@type"]].flat().some((t) => /Event$/.test(String(t))),
+        );
       if (ev) return ev;
     } catch {
       // bloco que não é JSON (ou com entidade HTML) não é o que buscamos
