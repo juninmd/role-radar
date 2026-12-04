@@ -535,7 +535,7 @@ export async function digest(): Promise<void> {
   // Dashboard web lê daqui — não bate na Ingresso.com a cada visita.
   if (cinema.length) saveSnapshot("cinema", cinema);
   for (const day of cinema) {
-    const header = `🎬 *Em cartaz hoje — ${day.cinema}*`;
+    const header = `🎬 *Em cartaz hoje — ${mdSafe(day.cinema)}*`;
     const posters = day.movies
       .map((m) => m.poster)
       .filter((p): p is string => Boolean(p));
