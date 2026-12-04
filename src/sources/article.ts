@@ -163,14 +163,14 @@ export async function articleText(html: string): Promise<string> {
 
   const body = ld.map(ldArticleBody).find(Boolean);
   if (body) {
-    return squash(body).slice(0, MAX_BODY);
+    return Array.from(squash(body)).slice(0, MAX_BODY).join("");
   }
 
   const extracted = extractArticleFromHtml(html, { fallbackToBody: true });
   if (extracted?.contentMarkdown) {
     const text = squash(extracted.contentMarkdown);
     if (text.length >= MIN_PARAGRAPH) {
-      return text.slice(0, MAX_BODY);
+      return Array.from(text).slice(0, MAX_BODY).join("");
     }
   }
 
@@ -178,7 +178,7 @@ export async function articleText(html: string): Promise<string> {
     .map(squash)
     .filter((p) => p.length >= MIN_PARAGRAPH);
   const text = squash(paras.join(" ")) || squash(og);
-  return text.slice(0, MAX_BODY);
+  return Array.from(text).slice(0, MAX_BODY).join("");
 }
 
 const saveArticle = db.prepare<unknown, [string, string, string]>(
