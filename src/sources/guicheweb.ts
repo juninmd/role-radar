@@ -1,4 +1,4 @@
-import { SEARCH_CITIES } from "../config/region.ts";
+import { inRegion, SEARCH_CITIES } from "../config/region.ts";
 import { upsertEvent } from "../db.ts";
 import { pool } from "../pool.ts";
 import { MAX_SOURCE_BODY, readCapped } from "./public-url.ts";
@@ -61,12 +61,16 @@ export async function syncGuicheWeb(today: string): Promise<number> {
         const date = parseDate(ev.data);
         if (!date || date < today) continue;
 
+        const cidade = cleanCity(ev.cidade) || city;
+        // Sem este filtro, cidade vinda da API (ex.: Curitiba) entrava no radar.
+        if (!inRegion(cidade)) continue;
+
         upsertEvent({
           title: ev.nome.trim(),
           date,
           time: null,
           venue: ev.local ? ev.local.trim() : null,
-          city: cleanCity(ev.cidade) || city,
+          city: cidade,
           price: null,
           link:
             ev.url_amigavel || `${SITE}/busca?q=${encodeURIComponent(city)}`,
