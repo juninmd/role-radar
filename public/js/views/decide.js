@@ -247,7 +247,7 @@ export function renderDecide(root, items) {
             h(
               "ol",
               { class: "mini-list" },
-              ranked.slice(3, 60).map((r) =>
+              ranked.slice(3).map((r) =>
                 h(
                   "li",
                   {},
