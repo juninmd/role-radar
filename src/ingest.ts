@@ -70,9 +70,10 @@ export async function ingest(): Promise<number> {
         for (const it of items) {
           const link = it.link ?? "";
           // Post de rede social (Bluesky) vem sem <title>: a 1ª linha do texto serve.
-          const title = (
-            it.title ?? it.contentSnippet?.split("\n")[0]?.slice(0, 140)
-          )?.trim();
+          // "" não cai no fallback com ??: título vazio usa a 1ª linha do texto.
+          const title =
+            it.title?.trim() ||
+            it.contentSnippet?.split("\n")[0]?.slice(0, 140)?.trim();
           if (!link || !title) continue;
           const isNew = insertItem({
             id: hash(link),
