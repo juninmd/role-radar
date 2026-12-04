@@ -30,7 +30,8 @@ export function toItems(cat) {
   }));
   const films = (cat.cinema?.days ?? []).flatMap((d) =>
     d.movies.map((m) => ({
-      id: `film-${slug(m.title)}`,
+      // Mesmo título em dois cinemas ou cidades não pode compartilhar id.
+      id: `film-${slug(m.title)}-${slug(d.cinema)}-${slug(d.city)}`,
       kind: "filme",
       title: m.title,
       category: "cinema",
