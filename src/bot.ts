@@ -293,7 +293,11 @@ export async function pollTelegramUpdates(offset = 0): Promise<number> {
         signal: AbortSignal.timeout(15000),
       },
     );
-    if (!res.ok) return offset;
+    if (!res.ok) {
+      // 409 (outra instância) ou 429: sem pausa, o laço chamava o Telegram sem parar.
+      await Bun.sleep(5000);
+      return offset;
+    }
     const body = (await res.json()) as {
       ok: boolean;
       result?: Array<{
