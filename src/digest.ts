@@ -129,7 +129,7 @@ export function movieBits(
   const link = mdUrl(m.link);
   return [
     m.premiere
-      ? `${m.premiere > today ? "🗓️ estreia" : "🗓️ estreou"} ${humanDay(m.premiere)}`
+      ? `${m.premiere >= today ? "🗓️ estreia" : "🗓️ estreou"} ${humanDay(m.premiere)}`
       : null,
     trailer ? `▶️ [trailer](${trailer})` : null,
     link ? `🎟️ [ingressos](${link})` : null,
