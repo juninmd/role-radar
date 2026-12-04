@@ -13,7 +13,7 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 const TERMOS = SEARCH_CITIES;
 
 const campo = (bloco: string, chave: string) =>
-  bloco.match(new RegExp(`${chave}:\\s*'([^']*)'`))?.[1]?.trim() ?? null;
+  bloco.match(new RegExp(`${chave}:\\s*'([^']*)'`))?.[1]?.trim() || null;
 
 /** Extrai os eventos de uma busca da Uhuu. Exportada para homologar por cidade. */
 export async function scrapeUhuu(
