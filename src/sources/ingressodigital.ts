@@ -92,7 +92,7 @@ export async function syncIngressoDigital(today: string): Promise<number> {
         const when = parseDate(quando, today);
         if (!when) continue;
         // Os dois termos de busca devolvem cards repetidos.
-        const key = `${title}|${when.date}`;
+        const key = `${title}|${when.date}|${city}`;
         if (seen.has(key)) continue;
         seen.add(key);
         upsertEvent({
