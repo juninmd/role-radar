@@ -35,7 +35,9 @@ export async function scrapeBilheteriaExpress(
   // O bloco "product-shop" é quem embrulha a tarja de data E o <h2> do nome —
   // cortar pelo product-name deixaria a data no item anterior.
   for (const bloco of html.split('class="product-shop"').slice(1)) {
-    const link = bloco.match(/href="([^"]+)"/)?.[1];
+    const href = bloco.match(/href="([^"]+)"/)?.[1];
+    // Href relativo ("/franca/evento.html") vira URL absoluta.
+    const link = href ? new URL(href, BASE).href : null;
     const title = limpa(bloco.match(/title="([^"]+)"/)?.[1] ?? "");
     if (!link || !title) continue;
     // Tarja azul antes do nome: "04 até 30/07 | Qui. 21h00" — vale o dia final.
