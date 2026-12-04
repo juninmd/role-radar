@@ -228,7 +228,13 @@ const VENDAS: [RegExp, string][] = [
 ];
 
 export function vendaEm(link: string | null): string | null {
-  const host = safeUrl(link) ? new URL(link as string).hostname : null;
+  let host: string | null = null;
+  try {
+    host = safeUrl(link) ? new URL(link as string).hostname : null;
+  } catch {
+    // "https://" passa em safeUrl mas não é URL válida: sem vendas, sem derrubar o digest.
+    host = null;
+  }
   return host ? (VENDAS.find(([re]) => re.test(host))?.[1] ?? null) : null;
 }
 
