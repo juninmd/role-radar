@@ -151,7 +151,8 @@ async function runBatch(today: string, batch: Item[]): Promise<number | null> {
   let recusados = 0;
   for (const ev of events) {
     // Item nulo ou fora do formato é descartado; sem o "?." o laço lança e o lote trava.
-    if (!ev?.title || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date ?? "")) continue;
+    if (typeof ev?.title !== "string" || !ev.title.trim()) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.date ?? "")) continue;
     // Festival em andamento vale: o que conta é o último dia. Fim antes do
     // início é lixo da IA: vira evento de um dia, não descarte.
     // Fim que não é data ("sábado") não pode entrar: em string, "sábado" > "2026…" é verdade.
@@ -175,9 +176,10 @@ async function runBatch(today: string, batch: Item[]): Promise<number | null> {
       end_date: end,
       // Só HH:MM: o horário vai para o Markdown do Telegram, que a IA não controla.
       time: /^\d{2}:\d{2}$/.test(ev.time ?? "") ? ev.time : null,
-      venue: ev.venue ?? null,
-      city: ev.city ?? null,
-      price: ev.price ?? null,
+      // A IA às vezes manda número (ex.: price: 0): só texto entra, senão semVazio() lança.
+      venue: typeof ev.venue === "string" ? ev.venue : null,
+      city: typeof ev.city === "string" ? ev.city : null,
+      price: typeof ev.price === "string" ? ev.price : null,
       link: src.link,
       image: src.image,
     });
