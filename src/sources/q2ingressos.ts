@@ -130,7 +130,9 @@ export async function syncQ2Ingressos(today: string): Promise<number> {
           : null,
       ].filter(Boolean);
       const description =
-        descParts.length > 0 ? descParts.join(" — ").slice(0, 300) : null;
+        descParts.length > 0
+          ? Array.from(descParts.join(" — ")).slice(0, 300).join("")
+          : null;
 
       upsertEvent({
         title: ev.Name.trim(),
