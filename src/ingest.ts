@@ -71,7 +71,10 @@ export async function ingest(): Promise<number> {
           const link = it.link ?? "";
           // Post de rede social (Bluesky) vem sem <title>: a 1ª linha do texto serve.
           const title = (
-            it.title ?? it.contentSnippet?.split("\n")[0]?.slice(0, 140)
+            it.title ??
+            Array.from(it.contentSnippet?.split("\n")[0] ?? "")
+              .slice(0, 140)
+              .join("")
           )?.trim();
           if (!link || !title) continue;
           const isNew = insertItem({
