@@ -36,7 +36,10 @@ export function calendarUrl(it) {
   if (it.time) {
     const [hh, mm] = it.time.split(":").map(Number);
     const start = `${d}T${String(hh).padStart(2, "0")}${String(mm).padStart(2, "0")}00`;
-    const end = `${d}T${String(Math.min(hh + 3, 23)).padStart(2, "0")}${String(mm).padStart(2, "0")}00`;
+    // Depois das 23h o fim cai no último minuto do dia, não volta a ser igual ao início.
+    const endH = Math.min(hh + 3, 23);
+    const endM = hh + 3 > 23 ? 59 : mm;
+    const end = `${d}T${String(endH).padStart(2, "0")}${String(endM).padStart(2, "0")}00`;
     dates = `${start}/${end}`;
   } else if (it.endDate && it.endDate > it.date) {
     // Fim de dia inteiro é exclusivo: o último dia entra com +1.
