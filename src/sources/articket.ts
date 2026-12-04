@@ -68,7 +68,9 @@ export async function syncArticket(today: string): Promise<number> {
             ? `A partir de R$ ${ev.price_min.toFixed(2).replace(".", ",")}`
             : typeof ev.price === "string"
               ? ev.price
-              : null;
+              : typeof ev.price === "number"
+                ? `R$ ${ev.price.toFixed(2).replace(".", ",")}`
+                : null;
         const description = ev.description
           ? ev.description
               .replace(/<[^>]+>/g, " ")
