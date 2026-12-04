@@ -40,10 +40,12 @@ export async function scrapeUhuu(
     const date = `${ano}-${mes}-${dia}`;
     if (date < today) continue;
     const preco = campo(gtag, "price");
+    const hora = campo(gtag, "event_hour");
     out.push({
       title: nome,
       date,
-      time: campo(gtag, "event_hour"),
+      // 00:00 é data sem horário, como nas outras fontes.
+      time: hora && hora !== "00:00" ? hora : null,
       venue: campo(gtag, "local_nome"),
       city: campo(gtag, "local_cidade"),
       price: preco ? `R$ ${preco}` : null,
