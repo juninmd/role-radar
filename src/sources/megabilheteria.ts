@@ -47,7 +47,9 @@ export async function syncMegabilheteria(today: string): Promise<number> {
     for (const ev of all) {
       if (!ev?.name || !ev.date || !inRegion(ev.city)) continue;
       const date = ev.date.slice(0, 10);
-      const time = ev.date.slice(11, 16) || null;
+      const hhmm = ev.date.slice(11, 16);
+      // Data sem hora vem como 00:00 T00:00:00: não é horário.
+      const time = hhmm && hhmm !== "00:00" ? hhmm : null;
       if (date < today) continue;
       upsertEvent({
         title: ev.name.trim(),

@@ -37,7 +37,9 @@ export async function syncSesc(today: string): Promise<number> {
         // "" conta como ausente: a API manda vazio quando não há próxima sessão.
         const raw = a.dataProxSessao || a.dataPrimeiraSessao;
         const date = raw?.slice(0, 10);
-        const time = raw?.slice(11, 16) || null;
+        // Data sem horário vem como T00:00: não é horário.
+        const hhmm = raw?.slice(11, 16);
+        const time = hhmm && hhmm !== "00:00" ? hhmm : null;
         if (!a.titulo || !date || date < today) continue;
         const title = a.complemento
           ? `${a.titulo.trim()} (${a.complemento.trim()})`

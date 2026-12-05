@@ -119,6 +119,8 @@ export async function sendTelegramAlbum(
     return true;
   }
   if (!imgs.length) return sendTelegram(caption);
+  // sendMediaGroup exige 2 a 10 fotos: com uma só, o álbum falhava e o pôster sumia.
+  if (imgs.length === 1) return sendTelegramPhoto(caption, imgs[0] as string);
 
   let delivered = true;
   for (const chatId of env.telegramChatIds) {
@@ -193,6 +195,19 @@ export async function sendTelegramTo(
   text: string,
   buttons?: TelegramButton[][],
 ): Promise<boolean> {
+  // Telegram recusa mensagem acima de 4096 caracteres: a agenda de 7 dias é dividida.
+  const partes = split(text, 3800);
+  if (partes.length > 1) {
+    let ok = true;
+    for (let i = 0; i < partes.length; i++)
+      ok =
+        (await sendTelegramTo(
+          chatId,
+          partes[i] as string,
+          i === partes.length - 1 ? buttons : undefined,
+        )) && ok;
+    return ok;
+  }
   let res = await send(chatId, text, "Markdown", buttons);
   if (res.status === 400) res = await send(chatId, text, undefined, buttons);
   if (!res.ok) console.error(`[telegram] ${res.status}: ${await res.text()}`);

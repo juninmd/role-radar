@@ -52,7 +52,9 @@ export async function syncIngresso(today: string): Promise<number> {
           venue: null,
           city: city.label,
           price: null,
-          link: m.siteURL ?? `https://www.ingresso.com/filme/${m.urlKey}`,
+          link:
+            m.siteURL ??
+            (m.urlKey ? `https://www.ingresso.com/filme/${m.urlKey}` : null),
           // Pôster em pé é o que o Telegram exibe melhor no sendPhoto.
           image:
             m.images?.find((i) => i.type === "PosterPortrait")?.url ??

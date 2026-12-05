@@ -25,12 +25,13 @@ export function toItems(cat) {
     kind: "evento",
     // Entrou no radar nas últimas 24h (selo "novo" e filtro "só novidades").
     isNew: isFresh(e.createdAt, cat.generatedAt),
-    description: null,
+    description: e.description ?? null,
     mapsUrl: null,
   }));
   const films = (cat.cinema?.days ?? []).flatMap((d) =>
     d.movies.map((m) => ({
-      id: `film-${slug(m.title)}`,
+      // Mesmo título em dois cinemas ou cidades não pode compartilhar id.
+      id: `film-${slug(m.title)}-${slug(d.cinema)}-${slug(d.city)}`,
       kind: "filme",
       title: m.title,
       category: "cinema",

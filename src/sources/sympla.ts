@@ -94,7 +94,9 @@ export async function syncSympla(today: string): Promise<number> {
           .join(", ");
         const fim = ev.end_date ? localIso(ev.end_date) : null;
         const description =
-          descParts.length > 0 ? descParts.join(" · ").slice(0, 300) : null;
+          descParts.length > 0
+            ? Array.from(descParts.join(" · ")).slice(0, 300).join("")
+            : null;
 
         upsertEvent({
           title: ev.name.trim(),
