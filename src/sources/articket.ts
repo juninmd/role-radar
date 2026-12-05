@@ -52,13 +52,17 @@ export async function syncArticket(today: string): Promise<number> {
 
       for (const ev of json.data ?? []) {
         if (!ev?.id || seen.has(ev.id) || !ev.title || !ev.start_date) continue;
+        // Data que não é data (ex.: "a definir") lança em toISOString e derrubava a cidade inteira.
+        if (Number.isNaN(Date.parse(ev.start_date))) continue;
         seen.add(ev.id);
 
         const start = saoPauloIso(ev.start_date);
         const date = start.slice(0, 10);
         const validEnd = diaFinal(
           start,
-          ev.end_date ? saoPauloIso(ev.end_date) : null,
+          ev.end_date && !Number.isNaN(Date.parse(ev.end_date))
+            ? saoPauloIso(ev.end_date)
+            : null,
         );
         if ((validEnd ?? date) < today) continue;
 
@@ -71,12 +75,16 @@ export async function syncArticket(today: string): Promise<number> {
               : typeof ev.price === "number"
                 ? `R$ ${ev.price.toFixed(2).replace(".", ",")}`
                 : null;
+        // Corta por ponto de código: não deixa surrogate isolado no fim.
         const description = ev.description
-          ? ev.description
-              .replace(/<[^>]+>/g, " ")
-              .replace(/\s+/g, " ")
-              .trim()
+          ? Array.from(
+              ev.description
+                .replace(/<[^>]+>/g, " ")
+                .replace(/\s+/g, " ")
+                .trim(),
+            )
               .slice(0, 300)
+              .join("")
           : null;
 
         upsertEvent({

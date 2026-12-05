@@ -41,7 +41,12 @@ export function eventoLd(html: string): LdEvent | null {
   )) {
     try {
       const dados = JSON.parse(bruto) as LdEvent | LdEvent[];
-      const ev = [dados].flat().find((d) => d?.["@type"] === "Event");
+      // Subtipos (MusicEvent etc.) também são Event no schema.org.
+      const ev = [dados]
+        .flat()
+        .find((d) =>
+          [d?.["@type"]].flat().some((t) => /Event$/.test(String(t))),
+        );
       if (ev) return ev;
     } catch {
       // bloco que não é JSON (ou com entidade HTML) não é o que buscamos
@@ -91,7 +96,10 @@ export async function syncFever(today: string): Promise<number> {
           title: ev.name.trim(),
           date,
           // startDate vem com o fuso local (-03:00): o relógio já é o de Ribeirão.
-          time: ev.startDate?.slice(11, 16) ?? null,
+          // Data sem horário vem como T00:00: não é horário.
+          time: ((h) => (h && h !== "00:00" ? h : null))(
+            ev.startDate?.slice(11, 16),
+          ),
           venue: ev.location?.name ?? null,
           city: ev.location?.address?.addressLocality ?? "Ribeirão Preto",
           price: precos.length ? reais(Math.min(...precos)) : null,

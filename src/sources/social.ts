@@ -75,7 +75,11 @@ const texto = (html: string) =>
       if (e[0] !== "#") return ENTIDADES[e.toLowerCase()] ?? m;
       const cp =
         e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1);
-      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff
+      // Surrogate isolado não é caractere válido: `&#xD800;` ficava no texto.
+      return Number.isInteger(cp) &&
+        cp >= 0 &&
+        cp <= 0x10ffff &&
+        !(cp >= 0xd800 && cp <= 0xdfff)
         ? String.fromCodePoint(cp)
         : m;
     })

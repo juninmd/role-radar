@@ -50,6 +50,13 @@ const hash = (s: string) => createHash("sha1").update(s).digest("hex");
 const clean = (s?: string) => {
   const texto = (s ?? "")
     .replace(/<[^>]+>/g, " ")
+    // Entidades do feed (ex.: "&amp;") viram texto; &amp; por último.
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
   // Corta por ponto de código: não deixa um surrogate isolado no fim.
@@ -71,7 +78,10 @@ export async function ingest(): Promise<number> {
           const link = it.link ?? "";
           // Post de rede social (Bluesky) vem sem <title>: a 1ª linha do texto serve.
           const title = (
-            it.title ?? it.contentSnippet?.split("\n")[0]?.slice(0, 140)
+            it.title ??
+            Array.from(it.contentSnippet?.split("\n")[0] ?? "")
+              .slice(0, 140)
+              .join("")
           )?.trim();
           if (!link || !title) continue;
           const isNew = insertItem({

@@ -47,7 +47,7 @@ export async function scrapeTicketFacil(today: string): Promise<Parsed[]> {
         t.location
           ?.split("|")
           .pop()
-          ?.replace(/\s*[-/]\s*[A-Z]{2}\s*$/, "")
+          ?.replace(/\s*[-/]\s*[A-Z]{2}\s*$/i, "")
           .trim() || null,
       price: null,
       link: it.internalPageUrl ? `${SITE}/${it.internalPageUrl}` : SITE,

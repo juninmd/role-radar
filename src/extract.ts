@@ -55,9 +55,9 @@ const RETRY_UNREAD_MS = 48 * 3600_000;
  */
 // "amanhã" fica fora do grupo com \b final: \b não reconhece "ã" como letra.
 const DATE_HINT =
-  /\b\d{1,2}\s*[/-]\s*\d{1,2}\b|\b\d{1,2}\s*de\s*(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)|\bdia\s+\d{1,2}\b|\b(segunda|terca|terça|quarta|quinta|sexta|sabado|sábado|domingo)\b|\b(hoje|amanha|fim de semana|feriado|neste|nesta|próxim|proxim)\b|\bamanhã|\d{4}-\d{2}-\d{2}|\b\d{1,2}\s*h(oras|\d{2})?\b/i;
+  /\b\d{1,2}\s*[/-]\s*\d{1,2}\b|\b\d{1,2}\s*de\s*(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)|\bdia\s+\d{1,2}\b|\b(segunda|terca|terça|quarta|quinta|sexta|sabado|sábado|domingo)\b|\b(hoje|amanha|fim de semana|feriado|neste|nesta)\b|\bpróxim|\bproxim|\bamanhã|\d{4}-\d{2}-\d{2}|\b\d{1,2}\s*h(oras|\d{2})?\b/i;
 
-const hasDateHint = (it: Item) =>
+export const hasDateHint = (it: Item) =>
   DATE_HINT.test(`${it.title} ${it.summary ?? ""} ${it.body ?? ""}`);
 
 /**
@@ -73,14 +73,14 @@ const looksLikeEvent = (it: Item) =>
 // Verbo conjugado é o que separa manchete de nome de evento: "a Molecada
 // ENTRA em campo" é notícia; "Festival Cada Um na Sua" é evento.
 const VERBO_DE_MANCHETE =
-  /\b(t[êe]m|tem|entra[mr]?|acontece[rm]?|ser[áã]o?|vai|v[ãa]o|abre[mr]?|fecha[mr]?|recebe[mr]?|confira|veja|saiba|anuncia|divulga|come[çc]a[mr]?|termina[mr]?|est[áã]o?|faz|fazem|busca[mr]?|leva[mr]?|traz(em)?|pode[mr]?)\b/i;
+  /(?<!\p{L})(t[êe]m|tem|entra[mr]?|acontece[rm]?|ser[áã]o?|vai|v[ãa]o|abre[mr]?|fecha[mr]?|recebe[mr]?|confira|veja|saiba|anuncia|divulga|come[çc]a[mr]?|termina[mr]?|est[áã]o?|faz|fazem|busca[mr]?|leva[mr]?|traz(em)?|pode[mr]?)(?!\p{L})/iu;
 
 /**
  * A IA às vezes devolve a manchete inteira como "evento". Rejeita título com
  * cara de notícia — exceto confronto esportivo ("Francana x Ponte Preta"),
  * que é nome de evento legítimo mesmo com poucas palavras.
  */
-function pareceNoticia(title: string): boolean {
+export function pareceNoticia(title: string): boolean {
   const t = title.trim();
   if (/\s+x\s+/i.test(t) && t.split(/\s+/).length <= 8) return false;
   return t.split(/\s+/).length > 10 || VERBO_DE_MANCHETE.test(t);
@@ -151,7 +151,8 @@ async function runBatch(today: string, batch: Item[]): Promise<number | null> {
   let recusados = 0;
   for (const ev of events) {
     // Item nulo ou fora do formato é descartado; sem o "?." o laço lança e o lote trava.
-    if (!ev?.title || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date ?? "")) continue;
+    if (typeof ev?.title !== "string" || !ev.title.trim()) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.date ?? "")) continue;
     // Festival em andamento vale: o que conta é o último dia. Fim antes do
     // início é lixo da IA: vira evento de um dia, não descarte.
     // Fim que não é data ("sábado") não pode entrar: em string, "sábado" > "2026…" é verdade.
@@ -175,9 +176,10 @@ async function runBatch(today: string, batch: Item[]): Promise<number | null> {
       end_date: end,
       // Só HH:MM: o horário vai para o Markdown do Telegram, que a IA não controla.
       time: /^\d{2}:\d{2}$/.test(ev.time ?? "") ? ev.time : null,
-      venue: ev.venue ?? null,
-      city: ev.city ?? null,
-      price: ev.price ?? null,
+      // A IA às vezes manda número (ex.: price: 0): só texto entra, senão semVazio() lança.
+      venue: typeof ev.venue === "string" ? ev.venue : null,
+      city: typeof ev.city === "string" ? ev.city : null,
+      price: typeof ev.price === "string" ? ev.price : null,
       link: src.link,
       image: src.image,
     });

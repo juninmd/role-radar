@@ -13,7 +13,7 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 const TERMOS = SEARCH_CITIES;
 
 const campo = (bloco: string, chave: string) =>
-  bloco.match(new RegExp(`${chave}:\\s*'([^']*)'`))?.[1]?.trim() ?? null;
+  bloco.match(new RegExp(`${chave}:\\s*'([^']*)'`))?.[1]?.trim() || null;
 
 /** Extrai os eventos de uma busca da Uhuu. Exportada para homologar por cidade. */
 export async function scrapeUhuu(
@@ -40,10 +40,12 @@ export async function scrapeUhuu(
     const date = `${ano}-${mes}-${dia}`;
     if (date < today) continue;
     const preco = campo(gtag, "price");
+    const hora = campo(gtag, "event_hour");
     out.push({
       title: nome,
       date,
-      time: campo(gtag, "event_hour"),
+      // 00:00 é data sem horário, como nas outras fontes.
+      time: hora && hora !== "00:00" ? hora : null,
       venue: campo(gtag, "local_nome"),
       city: campo(gtag, "local_cidade"),
       price: preco ? `R$ ${preco}` : null,

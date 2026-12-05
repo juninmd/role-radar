@@ -117,7 +117,7 @@ export function fmtKm(km) {
 export function fmtPrice(item) {
   if (item.priceMin === 0) return "Grátis";
   if (item.priceMin)
-    return `a partir de R$ ${item.priceMin.toLocaleString("pt-BR")}`;
+    return `a partir de R$ ${item.priceMin.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return item.price || null;
 }
 

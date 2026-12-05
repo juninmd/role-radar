@@ -129,7 +129,7 @@ export function movieBits(
   const link = mdUrl(m.link);
   return [
     m.premiere
-      ? `${m.premiere > today ? "🗓️ estreia" : "🗓️ estreou"} ${humanDay(m.premiere)}`
+      ? `${m.premiere >= today ? "🗓️ estreia" : "🗓️ estreou"} ${humanDay(m.premiere)}`
       : null,
     trailer ? `▶️ [trailer](${trailer})` : null,
     link ? `🎟️ [ingressos](${link})` : null,
@@ -186,8 +186,13 @@ const gcalStamp = (date: string, time: string | null, plusH = 0) => {
  */
 export function calendarUrl(ev: Event): string {
   const ini = gcalStamp(ev.date, ev.time);
+  // Evento com horário e vários dias: o fim cai no último dia, não no primeiro.
   const fim = ev.time
-    ? gcalStamp(ev.date, ev.time, 3)
+    ? gcalStamp(
+        ev.end_date && ev.end_date > ev.date ? ev.end_date : ev.date,
+        ev.time,
+        3,
+      )
     : addDays(ev.end_date ?? ev.date, 1).replace(/-/g, "");
   const q = new URLSearchParams({
     action: "TEMPLATE",
@@ -228,7 +233,13 @@ const VENDAS: [RegExp, string][] = [
 ];
 
 export function vendaEm(link: string | null): string | null {
-  const host = safeUrl(link) ? new URL(link as string).hostname : null;
+  let host: string | null = null;
+  try {
+    host = safeUrl(link) ? new URL(link as string).hostname : null;
+  } catch {
+    // "https://" passa em safeUrl mas não é URL válida: sem vendas, sem derrubar o digest.
+    host = null;
+  }
   return host ? (VENDAS.find(([re]) => re.test(host))?.[1] ?? null) : null;
 }
 
@@ -339,8 +350,10 @@ export function eventLines(
     Boolean(ev.trailer && /^https?:\/\//i.test(ev.trailer));
 
   if (!hasInteractiveButtons) {
-    if (ev.trailer) lines.push(`▶️ [Ver trailer](${ev.trailer})`);
-    if (ev.link) lines.push(`🔗 [Ingressos e detalhes](${ev.link})`);
+    const trailerMd = mdUrl(ev.trailer);
+    if (trailerMd) lines.push(`▶️ [Ver trailer](${trailerMd})`);
+    const linkMd = mdUrl(ev.link);
+    if (linkMd) lines.push(`🔗 [Ingressos e detalhes](${linkMd})`);
   }
   return lines.join("\n");
 }
@@ -475,7 +488,9 @@ export async function digest(): Promise<void> {
     if (!Object.values(campos).some(Boolean)) continue;
     enrichEvent(ev.id, campos);
     ev.price ??= d.price;
-    ev.time ??= d.time;
+    // Horário de página externa só entra se for HH:MM válido ("25:00" quebrava o calendário).
+    if (!ev.time && d.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.time))
+      ev.time = d.time;
     ev.description ??= d.description;
     ev.end_time ??= d.end_time;
     ev.age_rating ??= d.age_rating;
@@ -535,7 +550,7 @@ export async function digest(): Promise<void> {
   // Dashboard web lê daqui — não bate na Ingresso.com a cada visita.
   if (cinema.length) saveSnapshot("cinema", cinema);
   for (const day of cinema) {
-    const header = `🎬 *Em cartaz hoje — ${day.cinema}*`;
+    const header = `🎬 *Em cartaz hoje — ${mdSafe(day.cinema)}*`;
     const posters = day.movies
       .map((m) => m.poster)
       .filter((p): p is string => Boolean(p));

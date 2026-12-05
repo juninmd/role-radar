@@ -15,9 +15,9 @@ const HEADERS = {
 const decode = (s: string) =>
   s
     .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -41,7 +41,7 @@ export async function syncMinhaEntrada(today: string): Promise<number> {
           card.match(/<h4[^>]*>([\s\S]*?)<\/h4>/)?.[1] ?? "",
         );
         const when = card.match(
-          /(\d{2})\/(\d{2})\/(\d{4})(?:\s*-\s*(\d{2}:\d{2}))/,
+          /(\d{2})\/(\d{2})\/(\d{4})(?:\s*-\s*(\d{2}:\d{2}))?/,
         );
         if (!href || !title || !when) continue;
         const date = `${when[3]}-${when[2]}-${when[1]}`;

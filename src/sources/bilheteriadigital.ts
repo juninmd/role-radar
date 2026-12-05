@@ -47,11 +47,8 @@ export async function scrapeBilheteriaDigital(
       city: termo,
       price: null,
       // Só caminho absoluto: "@host" colado mudaria o domínio do link.
-      link: href.startsWith("http")
-        ? href
-        : href.startsWith("/")
-          ? `${SITE}${href}`
-          : SITE,
+      // Href relativo ("evento/123") resolve pela base; sem ele o link caía na home.
+      link: /^https?:\/\//.test(href) ? href : new URL(href, SITE).href,
       image: card.match(/src="(https?:\/\/[^"]+)"/)?.[1] ?? null,
     });
   }

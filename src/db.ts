@@ -680,7 +680,7 @@ export function recordSourceRun(
   db.prepare(
     `INSERT INTO source_runs (name, date, count, ok) VALUES (?1, ?2, ?3, ?4)
      ON CONFLICT(name, date) DO UPDATE SET
-       count = MAX(count, excluded.count), ok = MAX(ok, excluded.ok)`,
+       count = excluded.count, ok = excluded.ok`,
   ).run(name, date, count, ok ? 1 : 0);
 }
 
