@@ -73,12 +73,16 @@ export async function syncArticket(today: string): Promise<number> {
             : typeof ev.price === "string"
               ? ev.price
               : null;
+        // Corta por ponto de código: não deixa surrogate isolado no fim.
         const description = ev.description
-          ? ev.description
-              .replace(/<[^>]+>/g, " ")
-              .replace(/\s+/g, " ")
-              .trim()
+          ? Array.from(
+              ev.description
+                .replace(/<[^>]+>/g, " ")
+                .replace(/\s+/g, " ")
+                .trim(),
+            )
               .slice(0, 300)
+              .join("")
           : null;
 
         upsertEvent({
