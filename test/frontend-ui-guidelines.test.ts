@@ -48,3 +48,23 @@ test("números tabulares em preço, hora e contadores", () => {
 test("nenhuma transição genérica anima layout sem querer", () => {
   expect(css).not.toMatch(/transition:\s*all\b/);
 });
+
+// Drawer de detalhe: a faixa fixa de 220px deixava metade da barra lateral
+// vazia e cortava pôster alto. Hero em 4:3 com a imagem inteira (contain)
+// sobre cópia desfocada de fundo.
+test("imagem do detalhe ocupa a barra lateral sem corte", () => {
+  const shell = readFileSync(
+    join(import.meta.dir, "..", "public/css/shell.css"),
+    "utf8",
+  );
+  expect(shell).toContain("aspect-ratio: 4 / 3");
+  expect(shell).toContain(".drawer-hero .hero-bg");
+  expect(shell).toContain("object-fit: contain");
+  expect(shell).not.toContain("height: 220px");
+  const detail = readFileSync(
+    join(import.meta.dir, "..", "public/js/detail.js"),
+    "utf8",
+  );
+  expect(detail).toContain("hero-bg");
+  expect(detail).not.toContain('loading: "lazy"');
+});

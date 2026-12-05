@@ -100,16 +100,31 @@ export function openDetail(it, { keepFocus = false } = {}) {
       "div",
       { class: "drawer-hero", style: { "--cat": cat.color } },
       img
-        ? h("img", {
-            src: img,
-            alt: "",
-            width: 1200,
-            height: 630,
-            loading: "lazy",
-            decoding: "async",
-            referrerpolicy: "no-referrer",
-            onerror: (e) => e.target.remove(),
-          })
+        ? [
+            // Fundo ambiente desfocado (ver .hero-bg): mesma URL, sem custo de rede extra.
+            h("img", {
+              class: "hero-bg",
+              src: img,
+              alt: "",
+              "aria-hidden": "true",
+              loading: "eager",
+              decoding: "async",
+              referrerpolicy: "no-referrer",
+              onerror: (e) => e.target.remove(),
+            }),
+            h("img", {
+              src: img,
+              alt: "",
+              width: 1200,
+              height: 630,
+              // É a imagem principal da tela aberta: eager, não lazy.
+              loading: "eager",
+              fetchpriority: "high",
+              decoding: "async",
+              referrerpolicy: "no-referrer",
+              onerror: (e) => e.target.remove(),
+            }),
+          ]
         : h("span", { class: "hero-emoji", "aria-hidden": "true" }, cat.emoji),
       close,
     ),
