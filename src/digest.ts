@@ -350,8 +350,10 @@ export function eventLines(
     Boolean(ev.trailer && /^https?:\/\//i.test(ev.trailer));
 
   if (!hasInteractiveButtons) {
-    if (ev.trailer) lines.push(`▶️ [Ver trailer](${ev.trailer})`);
-    if (ev.link) lines.push(`🔗 [Ingressos e detalhes](${ev.link})`);
+    const trailerMd = mdUrl(ev.trailer);
+    if (trailerMd) lines.push(`▶️ [Ver trailer](${trailerMd})`);
+    const linkMd = mdUrl(ev.link);
+    if (linkMd) lines.push(`🔗 [Ingressos e detalhes](${linkMd})`);
   }
   return lines.join("\n");
 }
