@@ -16,6 +16,11 @@ jobs:
       # repositório (repo: null), então o GITHUB_TOKEN não consegue publicar
       # nele (permission_denied: read_package). Um nome novo cria um pacote
       # automaticamente vinculado a este repo.
+      #
+      # ATENÇÃO (deploy junin-vm/k3s): a imagem implantada tem de ser ESTA
+      # (ghcr.io/juninmd/role-radar-app), não o pacote legado
+      # ghcr.io/juninmd/role-radar — parado desde 2026-11-08 enquanto este
+      # era publicado todo dia. Manifesto em juninmd/app-charts (role-radar/).
       image-name: ${{ github.repository }}-app
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

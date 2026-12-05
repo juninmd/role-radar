@@ -1,6 +1,7 @@
 import { chat } from "./ai.ts";
 import { env } from "./config/env.ts";
 import {
+  canonicalTitle,
   type Item,
   markAttempt,
   markDigested,
@@ -69,6 +70,62 @@ const EVENT_HINT =
 
 const looksLikeEvent = (it: Item) =>
   EVENT_HINT.test(`${it.title} ${it.summary ?? ""}`);
+
+// O Google News devolve artigo velho como resultado de busca atual (um rodeio
+// de 2012 reaparece numa consulta de 2026). Artigo publicado bem antes de ser
+// buscado não anuncia evento futuro — mandar pra IA só gasta o teto do lote.
+// 45 dias separa "matéria republicada" de uma agenda mensal de verdade.
+const STALE_PUBLISHED_MS = 45 * 86_400_000;
+
+export const publishedStale = (it: Item) => {
+  if (!it.published || !it.fetched_at) return false;
+  const pub = Date.parse(it.published);
+  const fetched = Date.parse(it.fetched_at);
+  return (
+    Number.isFinite(pub) &&
+    Number.isFinite(fetched) &&
+    fetched - pub > STALE_PUBLISHED_MS
+  );
+};
+
+/**
+ * Ordem dentro do teto diário de candidatos: manchete com cara de rolê
+ * primeiro, depois o mais recente. Sem isto, notícia policial com "dia" no
+ * texto e item velho republicado furavam a fila na frente do show — foi o
+ * que deixou a matéria do Gusttavo Lima em Sertãozinho (03/12) sem leitura
+ * na manhã do próprio show (04/12). Duplicata de mesmo título canônico e
+ * mesmo dia de publicação (G1 direto + Google News, por exemplo) sai do
+ * lote: a mesma matéria não precisa de duas chamadas de IA.
+ */
+export function rankCandidates(candidates: Item[]): {
+  keep: Item[];
+  dupes: Item[];
+} {
+  const sorted = [...candidates].sort((a, b) => {
+    const evento = Number(looksLikeEvent(b)) - Number(looksLikeEvent(a));
+    if (evento) return evento;
+    if (a.fetched_at !== b.fetched_at)
+      return a.fetched_at < b.fetched_at ? 1 : -1;
+    const pa = a.published ?? "";
+    const pb = b.published ?? "";
+    return pb < pa ? -1 : pb > pa ? 1 : 0;
+  });
+  const seen = new Set<string>();
+  const keep: Item[] = [];
+  const dupes: Item[] = [];
+  for (const it of sorted) {
+    // Título do Google News vem com sufixo " - Fonte"; sem tirar, a mesma
+    // matéria do link direto nunca casa com a do redirect.
+    const titulo = it.title.replace(/\s+-\s+[^-]+$/, "");
+    const key = `${canonicalTitle(titulo)}|${it.published?.slice(0, 10) ?? ""}`;
+    if (seen.has(key)) dupes.push(it);
+    else {
+      seen.add(key);
+      keep.push(it);
+    }
+  }
+  return { keep, dupes };
+}
 
 // Verbo conjugado é o que separa manchete de nome de evento: "a Molecada
 // ENTRA em campo" é notícia; "Festival Cada Um na Sua" é evento.
@@ -203,21 +260,35 @@ export async function extractEvents(today: string): Promise<number> {
 
   const candidates: Item[] = [];
   const skipped: Item[] = [];
+  // Artigo velho republicado nem abre matéria nem vai pra IA (ver publishedStale).
+  const fresh = queue.filter((it) => !publishedStale(it));
+  skipped.push(...queue.filter(publishedStale));
+  if (skipped.length)
+    console.log(
+      `[extract] ${skipped.length} item(ns) com publicação antiga descartado(s)`,
+    );
   // Só abre matéria de quem parece rolê; o resto segue o filtro barato de data.
   const { unread } = await enrichItems(
-    queue.filter((it) => hasDateHint(it) || looksLikeEvent(it)),
+    fresh.filter((it) => hasDateHint(it) || looksLikeEvent(it)),
   );
   // Sem data só porque a matéria não foi lida (teto ou Google bloqueado): fica
   // na fila (até 48h) em vez de ser descartado — a data costuma estar no corpo.
   const retryAfter = new Date(Date.now() - RETRY_UNREAD_MS).toISOString();
-  for (const it of queue) {
+  for (const it of fresh) {
     if (hasDateHint(it)) candidates.push(it);
     else if (!unread.has(it.id) || it.fetched_at < retryAfter) skipped.push(it);
   }
-  const batch = candidates.slice(0, env.digestMaxItems);
-  if (candidates.length > batch.length)
+  // Dentro do teto, rolê primeiro; duplicata da mesma matéria sai do lote.
+  const { keep: ranked, dupes } = rankCandidates(candidates);
+  if (dupes.length)
+    console.log(
+      `[extract] ${dupes.length} duplicata(s) da mesma matéria fora do lote`,
+    );
+  skipped.push(...dupes);
+  const batch = ranked.slice(0, env.digestMaxItems);
+  if (ranked.length > batch.length)
     console.warn(
-      `[extract] ${candidates.length - batch.length} candidato(s) além do teto de ${env.digestMaxItems} — ficam pendentes`,
+      `[extract] ${ranked.length - batch.length} candidato(s) além do teto de ${env.digestMaxItems} — ficam pendentes`,
     );
 
   const batches = chunk(batch, BATCH);

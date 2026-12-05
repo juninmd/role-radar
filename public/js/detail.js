@@ -103,7 +103,10 @@ export function openDetail(it, { keepFocus = false } = {}) {
         ? h("img", {
             src: img,
             alt: "",
+            width: 1200,
+            height: 630,
             loading: "lazy",
+            decoding: "async",
             referrerpolicy: "no-referrer",
             onerror: (e) => e.target.remove(),
           })

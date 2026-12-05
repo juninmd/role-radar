@@ -30,7 +30,10 @@ function thumb(it, cat) {
       ? h("img", {
           src: img,
           alt: "",
+          width: 152,
+          height: 108,
           loading: "lazy",
+          decoding: "async",
           referrerpolicy: "no-referrer",
           onerror: (e) => e.target.remove(),
         })

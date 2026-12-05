@@ -63,6 +63,8 @@ body {
   font: 15px / 1.5 var(--font);
   min-height: 100vh;
   overflow-x: hidden;
+  /* O destaque de toque segue o desenho (vidro), sem o flash cinza do sistema. */
+  -webkit-tap-highlight-color: transparent;
 }
 h1,
 h2,
@@ -85,6 +87,20 @@ input,
 select {
   font: inherit;
   color: inherit;
+}
+/* Sem espera de duplo-toque nem zoom acidental nos controles. */
+button,
+input,
+select,
+a,
+summary {
+  touch-action: manipulation;
+}
+/* Desktop: sem rubber-band; no toque fino/coarse o pull-to-refresh fica. */
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -251,6 +267,7 @@ select {
 .stat b {
   font-family: var(--display);
   font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
 }
 .stat span {
   font-size: 0.72rem;
@@ -277,6 +294,7 @@ select {
   top: 104px;
   max-height: calc(100vh - 120px);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -292,6 +310,8 @@ select {
   display: block;
   min-height: 60vh;
   outline: none;
+  /* O "Pular para o conteúdo" não pode parar embaixo da topbar fixa. */
+  scroll-margin-top: 104px;
 }
 .view > * {
   animation: rise 0.35s ease both;
