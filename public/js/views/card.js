@@ -39,7 +39,11 @@ export function card(it, { compact = false, onPick = null } = {}) {
           ? h("img", {
               src: img,
               alt: "",
+              // Dimensão declarada + decoding async: espaço reservado, sem CLS.
+              width: 640,
+              height: 400,
               loading: "lazy",
+              decoding: "async",
               referrerpolicy: "no-referrer",
               onerror: (e) => e.target.remove(),
             })

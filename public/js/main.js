@@ -64,6 +64,8 @@ function renderTabs() {
   );
   markTabsScroll();
   $("view").setAttribute("aria-labelledby", `tab-${state.view}`);
+  // Título da aba acompanha a tela aberta (histórico e compartilhamento).
+  document.title = `Rolê Radar — ${VIEWS.find((v) => v.id === state.view)?.label ?? "Explorar"}`;
 }
 
 // Setas trocam de aba (padrão WAI-ARIA de tablist).

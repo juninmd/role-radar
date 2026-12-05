@@ -223,6 +223,16 @@ Regras do digest:
       url: "https://emfocosertaozinho.com.br/feed/",
     },
     {
+      // Show municipal gratuito não entra em bilheteria nenhuma: só notícia
+      // (o Gusttavo Lima de 04/12/2026 no aniversário de 130 anos só apareceu
+      // em G1/ACidade ON e a fila genérica de Franca não o processou a tempo).
+      // Busca dedicada por cidade, mesmo padrão dos feeds de Franca acima.
+      name: "Shows em Sertãozinho",
+      url: gnews(
+        '"Sertãozinho" SP show OR festival OR evento OR "show gratuito" OR ingressos',
+      ),
+    },
+    {
       // Cobertura regional de Bebedouro (cultura, eventos comunitários e festas locais)
       name: "Gazeta de Bebedouro",
       url: "https://gazetadebebedouro.com.br/feed/",

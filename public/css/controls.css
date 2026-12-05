@@ -45,6 +45,9 @@
 select.input {
   width: auto;
   border-radius: var(--radius-sm);
+  /* Fundo/cor explícitos: sem isto o <select> nativo erra contraste no Windows em tema escuro. */
+  background-color: var(--field);
+  color: var(--text);
 }
 select.input option {
   background: var(--bg-2);
@@ -139,8 +142,20 @@ select.input option {
 /* Dedo precisa de alvo de 44px; no mouse o visual fica como está. */
 @media (pointer: coarse) {
   .chip,
-  .btn.small {
+  .btn,
+  .tab,
+  .seg button,
+  .daypill,
+  .link-btn {
     min-height: 44px;
+  }
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* iOS dá zoom no foco quando o input tem menos de 16px. */
+  .input {
+    font-size: 16px;
   }
 }
 .btn:disabled {
@@ -187,6 +202,7 @@ select.input option {
   gap: 4px;
   padding: 6px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 /* Fade na borda quando sobra aba fora da tela: sem barra de rolagem, é a pista. */

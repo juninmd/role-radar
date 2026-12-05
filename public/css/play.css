@@ -97,6 +97,7 @@
 }
 .match span {
   font: 800 0.95rem var(--display);
+  font-variant-numeric: tabular-nums;
 }
 .match small {
   position: absolute;

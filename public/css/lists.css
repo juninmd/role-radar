@@ -43,6 +43,7 @@
 .daypill b {
   font-family: var(--display);
   font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
 }
 .daypill.word {
   width: 74px;
@@ -123,11 +124,15 @@
   border-radius: var(--radius-sm);
   background: rgb(var(--fg-rgb) / 0.03);
   border-left: 3px solid var(--cat);
+  /* Lista longa: fora da tela não renderiza; o tamanho estimado evita pulo. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
 }
 .row-time {
   font-family: var(--display);
   font-weight: 700;
   color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 .row-main {
   display: flex;
@@ -183,6 +188,7 @@
 .row-price {
   font-size: 0.8rem;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .row-price.free {
   color: var(--free-text);
@@ -202,6 +208,9 @@
   transition:
     transform 0.2s,
     box-shadow 0.2s;
+  /* Grade longa: fora da tela não renderiza; o tamanho estimado evita pulo. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
 }
 .card:hover {
   transform: translateY(-3px);
