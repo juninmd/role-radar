@@ -25,7 +25,7 @@ export function toItems(cat) {
     kind: "evento",
     // Entrou no radar nas últimas 24h (selo "novo" e filtro "só novidades").
     isNew: isFresh(e.createdAt, cat.generatedAt),
-    description: null,
+    description: e.description ?? null,
     mapsUrl: null,
   }));
   const films = (cat.cinema?.days ?? []).flatMap((d) =>
