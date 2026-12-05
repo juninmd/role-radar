@@ -35,7 +35,11 @@
 }
 .drawer-hero {
   position: relative;
-  height: 220px;
+  /* 4:3 em vez da faixa fixa de 220px: na barra de 460px a imagem ganha ~345px
+     de altura e ocupa a caixa inteira, sem faixa vazia embaixo. O teto em vh
+     evita que a imagem tome a tela em janela baixa/paisagem. */
+  aspect-ratio: 4 / 3;
+  max-height: 55vh;
   background:
     radial-gradient(
       circle at 30% 30%,
@@ -47,11 +51,29 @@
   overflow: hidden;
   display: grid;
   place-items: center;
+  isolation: isolate;
 }
-.drawer-hero img {
+/* Cópia desfocada da mesma imagem atrás: preenche as faixas laterais sem
+   precisar cortar a arte principal (pôster 2:3 em caixa 4:3 cortaria ~44%). */
+.drawer-hero .hero-bg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: blur(24px) saturate(1.3);
+  transform: scale(1.2);
+  opacity: 0.55;
+}
+:root[data-theme="light"] .drawer-hero .hero-bg {
+  opacity: 0.4;
+}
+.drawer-hero img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* Imagem inteira visível: banner largo e pôster alto convivem na mesma caixa. */
+  object-fit: contain;
 }
 .hero-emoji {
   font-size: 5rem;
@@ -60,6 +82,7 @@
   position: absolute;
   top: 12px;
   right: 12px;
+  z-index: 1;
 }
 .drawer-body {
   padding: 18px 20px 24px;
