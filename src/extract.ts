@@ -73,14 +73,14 @@ const looksLikeEvent = (it: Item) =>
 // Verbo conjugado é o que separa manchete de nome de evento: "a Molecada
 // ENTRA em campo" é notícia; "Festival Cada Um na Sua" é evento.
 const VERBO_DE_MANCHETE =
-  /\b(t[êe]m|tem|entra[mr]?|acontece[rm]?|ser[áã]o?|vai|v[ãa]o|abre[mr]?|fecha[mr]?|recebe[mr]?|confira|veja|saiba|anuncia|divulga|come[çc]a[mr]?|termina[mr]?|est[áã]o?|faz|fazem|busca[mr]?|leva[mr]?|traz(em)?|pode[mr]?)\b/i;
+  /(?<!\p{L})(t[êe]m|tem|entra[mr]?|acontece[rm]?|ser[áã]o?|vai|v[ãa]o|abre[mr]?|fecha[mr]?|recebe[mr]?|confira|veja|saiba|anuncia|divulga|come[çc]a[mr]?|termina[mr]?|est[áã]o?|faz|fazem|busca[mr]?|leva[mr]?|traz(em)?|pode[mr]?)(?!\p{L})/iu;
 
 /**
  * A IA às vezes devolve a manchete inteira como "evento". Rejeita título com
  * cara de notícia — exceto confronto esportivo ("Francana x Ponte Preta"),
  * que é nome de evento legítimo mesmo com poucas palavras.
  */
-function pareceNoticia(title: string): boolean {
+export function pareceNoticia(title: string): boolean {
   const t = title.trim();
   if (/\s+x\s+/i.test(t) && t.split(/\s+/).length <= 8) return false;
   return t.split(/\s+/).length > 10 || VERBO_DE_MANCHETE.test(t);
