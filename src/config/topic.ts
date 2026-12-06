@@ -248,5 +248,20 @@ Regras do digest:
       name: "Tribuna de Ituverava",
       url: "https://www.tribunadeituverava.com.br/rss.xml",
     },
+    {
+      // Categoria "Eventos Ribeirão" do Jornal da USP (id 34290; o slug não
+      // tem feed próprio, por isso ?cat=&feed=rss2). Concertos gratuitos,
+      // saraus, corais e USP Filarmônica no campus — nenhuma bilheteria
+      // vende. Metade é evento acadêmico: o extractEvents() descarta.
+      name: "Jornal da USP (Eventos Ribeirão)",
+      url: "https://jornal.usp.br/?cat=34290&feed=rss2",
+    },
+    {
+      // F3 Notícias, portal de Franca: só a categoria de cultura (show no
+      // Sesc, teatro infantil no Franca Shopping, desfile). Pouco volume
+      // (~1 post/mês), mas é 100% Franca.
+      name: "F3 Notícias Franca (cultura)",
+      url: "https://www.f3noticias.com.br/categoria/entretenimento/cultura-e-artes/feed/",
+    },
   ],
 };
