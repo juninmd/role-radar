@@ -90,6 +90,7 @@ runMigrations([
   "ALTER TABLE events ADD COLUMN end_time TEXT",
   "ALTER TABLE events ADD COLUMN age_rating TEXT",
   "ALTER TABLE events ADD COLUMN address TEXT",
+  "ALTER TABLE items ADD COLUMN skip_reason TEXT",
 ]);
 
 // Item cuja resposta da IA não parseia de novo e de novo sai da fila; uma
@@ -657,15 +658,33 @@ export function markAttempt(ids: string[]): void {
   tx(ids);
 }
 
-export function markDigested(ids: string[]): void {
+/**
+ * Tira itens da fila. O motivo (ex.: "sem_data", "manchete") fica gravado em
+ * skip_reason para auditar descarte depois; null = virou evento.
+ */
+export function markDigested(
+  ids: string[],
+  reason: (id: string) => string | null = () => null,
+): void {
   if (!ids.length) return;
-  const stmt = db.prepare<unknown, [string]>(
-    "UPDATE items SET digested = 1 WHERE id = ?",
+  const stmt = db.prepare<unknown, [string | null, string]>(
+    "UPDATE items SET digested = 1, skip_reason = ? WHERE id = ?",
   );
   const tx = db.transaction((list: string[]) => {
-    for (const id of list) stmt.run(id);
+    for (const id of list) stmt.run(reason(id), id);
   });
   tx(ids);
+}
+
+/** Quantos itens esperam extração — para avisar quando a fila passa do teto lido. */
+export function pendingCount(): number {
+  return (
+    db
+      .query<{ n: number }, [number]>(
+        "SELECT COUNT(*) AS n FROM items WHERE digested = 0 AND attempts < ?",
+      )
+      .get(MAX_ITEM_ATTEMPTS)?.n ?? 0
+  );
 }
 
 // ---- Saúde das fontes ----
