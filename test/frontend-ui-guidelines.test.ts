@@ -68,3 +68,17 @@ test("imagem do detalhe ocupa a barra lateral sem corte", () => {
   expect(detail).toContain("hero-bg");
   expect(detail).not.toContain('loading: "lazy"');
 });
+
+// Em 390px os quatro botões da topbar não cabiam e "Filtros" saía da tela.
+// Abaixo de 480px o texto longo some, e o botão só de ícone mantém o nome.
+test("topbar cabe no celular estreito sem perder o nome dos botões", () => {
+  const html = readFileSync(
+    join(import.meta.dir, "..", "public/index.html"),
+    "utf8",
+  );
+  expect(css).toMatch(/@media \(max-width: 480px\)\s*\{\s*\.hide-xs/);
+  expect(html).toContain(
+    'id="share" type="button" aria-label="Compartilhar filtros"',
+  );
+  expect(html).toContain('<span class="hide-xs"> de mim</span>');
+});

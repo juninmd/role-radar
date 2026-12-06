@@ -112,6 +112,23 @@ Também há um `Dockerfile` para rodar em container.
 - Sem `TELEGRAM_BOT_TOKEN`: o digest é impresso no console.
 - Um feed com erro não derruba os outros (`Promise.allSettled`).
 
+## Por que um rolê não apareceu?
+
+Cada rodada de extração imprime um resumo com os descartes por motivo e uma amostra dos títulos recusados. O motivo de cada item fica gravado em `items.skip_reason` (`null` quando virou evento):
+
+| Motivo | Quer dizer |
+|---|---|
+| `sem_data` | nenhum sinal de data no título, resumo ou matéria; nem foi para a IA |
+| `publicacao_antiga` | matéria publicada mais de 45 dias antes de ser coletada |
+| `duplicata` | mesma matéria vinda de outro feed no mesmo dia |
+| `ia_sem_evento` | a IA leu e não achou evento com data |
+| `manchete` | a IA devolveu a manchete como nome do evento |
+| `ja_passou` / `data_invalida` | data do evento no passado ou fora do formato |
+
+```sh
+sqlite3 data/store.db "SELECT skip_reason, source, title FROM items WHERE title LIKE '%Gusttavo%'"
+```
+
 ## Configuração
 
 Copie `.env.example` para `.env` (o Bun carrega sozinho). Todas as variáveis são opcionais; os padrões ficam em `src/config/env.ts`, e valor numérico inválido cai no padrão.

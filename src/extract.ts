@@ -5,6 +5,7 @@ import {
   type Item,
   markAttempt,
   markDigested,
+  pendingCount,
   pendingItems,
   upsertEvent,
 } from "./db.ts";
@@ -169,11 +170,39 @@ function parseJson(raw: string): Extracted[] {
   }
 }
 
+/** Motivo de descarte por item, gravado em items.skip_reason. */
+export type SkipReason =
+  | "publicacao_antiga"
+  | "sem_data"
+  | "duplicata"
+  | "ia_sem_evento"
+  | "data_invalida"
+  | "ja_passou"
+  | "manchete";
+
+interface BatchResult {
+  stored: number;
+  /** Item do lote que não virou evento → por quê. Ausente = virou evento. */
+  reasons: Map<string, SkipReason>;
+  /** Títulos recusados por motivo, para o log de produção. */
+  rejected: Map<SkipReason | "item_inexistente", string[]>;
+}
+
+const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+};
+
 /**
- * Manda um lote pra IA e grava os eventos válidos. Devolve quantos gravou, ou
- * null se a IA/parse falhou — aí o lote fica na fila para a próxima rodada.
+ * Manda um lote pra IA e grava os eventos válidos. Devolve o que gravou e por
+ * que o resto ficou de fora, ou null se a IA/parse falhou — aí o lote fica na
+ * fila para a próxima rodada.
  */
-async function runBatch(today: string, batch: Item[]): Promise<number | null> {
+async function runBatch(
+  today: string,
+  batch: Item[],
+): Promise<BatchResult | null> {
   const list = batch
     .map(
       (it, i) =>
@@ -205,11 +234,24 @@ async function runBatch(today: string, batch: Item[]): Promise<number | null> {
   }
 
   let stored = 0;
-  let recusados = 0;
+  const rejected: BatchResult["rejected"] = new Map();
+  // Item que não aparece em nenhum evento: a IA leu e não achou rolê.
+  const reasons = new Map<string, SkipReason>(
+    batch.map((it) => [it.id, "ia_sem_evento"]),
+  );
+  const virouEvento = new Set<string>();
+  const recusa = (ev: Extracted, motivo: SkipReason) => {
+    push(rejected, motivo, ev.title.trim());
+    const src = batch[ev.item - 1];
+    if (src && !virouEvento.has(src.id)) reasons.set(src.id, motivo);
+  };
   for (const ev of events) {
     // Item nulo ou fora do formato é descartado; sem o "?." o laço lança e o lote trava.
     if (typeof ev?.title !== "string" || !ev.title.trim()) continue;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.date ?? "")) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.date ?? "")) {
+      recusa(ev, "data_invalida");
+      continue;
+    }
     // Festival em andamento vale: o que conta é o último dia. Fim antes do
     // início é lixo da IA: vira evento de um dia, não descarte.
     // Fim que não é data ("sábado") não pode entrar: em string, "sábado" > "2026…" é verdade.
@@ -217,16 +259,20 @@ async function runBatch(today: string, batch: Item[]): Promise<number | null> {
       ? ev.end_date
       : null;
     const end = fim && fim > ev.date ? fim : null;
-    if ((end ?? ev.date) < today) continue;
+    if ((end ?? ev.date) < today) {
+      recusa(ev, "ja_passou");
+      continue;
+    }
     if (pareceNoticia(ev.title)) {
-      recusados++;
-      if (process.env.DEBUG_EXTRACT)
-        console.log(`[extract] recusado (manchete): ${ev.title}`);
+      recusa(ev, "manchete");
       continue;
     }
     // Anti-alucinação: todo evento precisa apontar p/ um item real do lote.
     const src = batch[ev.item - 1];
-    if (!src) continue;
+    if (!src) {
+      push(rejected, "item_inexistente", ev.title.trim());
+      continue;
+    }
     upsertEvent({
       title: ev.title.trim(),
       date: ev.date,
@@ -240,33 +286,62 @@ async function runBatch(today: string, batch: Item[]): Promise<number | null> {
       link: src.link,
       image: src.image,
     });
+    virouEvento.add(src.id);
+    reasons.delete(src.id);
     stored++;
   }
-  if (recusados)
-    console.log(`[extract] ${recusados} manchete(s) recusada(s) como evento`);
-  return stored;
+  return { stored, reasons, rejected };
 }
+
+// Amostra de títulos por motivo no log: o bastante para achar um rolê perdido
+// sem DEBUG_EXTRACT, sem despejar o lote inteiro.
+const LOG_SAMPLE = 5;
+
+const sample = (titles: string[]) => {
+  const shown = titles.slice(0, LOG_SAMPLE).map((t) => `"${t}"`);
+  const rest = titles.length - shown.length;
+  return rest > 0 ? `${shown.join(", ")} e +${rest}` : shown.join(", ");
+};
+
+/** "sem_data=40, duplicata=2" — contagem estável (ordem alfabética). */
+const tally = (reasons: Iterable<string>) => {
+  const counts = new Map<string, number>();
+  for (const r of reasons) counts.set(r, (counts.get(r) ?? 0) + 1);
+  return [...counts]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([r, n]) => `${r}=${n}`)
+    .join(", ");
+};
 
 /** Extract dated events from pending items via AI. Returns count stored. */
 export async function extractEvents(today: string): Promise<number> {
   // Fila inteira (não só o teto de IA): o que não tem cara de data é
   // descartado de graça, senão a fila cresce pra sempre e itens antigos
   // nunca chegam a ser lidos.
-  const queue = pendingItems(env.digestMaxItems * 10);
+  const limit = env.digestMaxItems * 10;
+  const queue = pendingItems(limit);
   if (!queue.length) {
     console.log("[extract] nada novo para extrair");
     return 0;
   }
+  // Fila maior que o teto lido: o excedente (o mais antigo) nem é avaliado
+  // nesta rodada. Sem este aviso, um rolê podia envelhecer ali em silêncio.
+  const total = pendingCount();
+  if (total > queue.length)
+    console.warn(
+      `[extract] fila com ${total} itens; só os ${queue.length} mais recentes foram avaliados`,
+    );
 
   const candidates: Item[] = [];
   const skipped: Item[] = [];
+  const reason = new Map<string, SkipReason>();
+  const skip = (it: Item, why: SkipReason) => {
+    skipped.push(it);
+    reason.set(it.id, why);
+  };
   // Artigo velho republicado nem abre matéria nem vai pra IA (ver publishedStale).
   const fresh = queue.filter((it) => !publishedStale(it));
-  skipped.push(...queue.filter(publishedStale));
-  if (skipped.length)
-    console.log(
-      `[extract] ${skipped.length} item(ns) com publicação antiga descartado(s)`,
-    );
+  for (const it of queue) if (publishedStale(it)) skip(it, "publicacao_antiga");
   // Só abre matéria de quem parece rolê; o resto segue o filtro barato de data.
   const { unread } = await enrichItems(
     fresh.filter((it) => hasDateHint(it) || looksLikeEvent(it)),
@@ -276,15 +351,12 @@ export async function extractEvents(today: string): Promise<number> {
   const retryAfter = new Date(Date.now() - RETRY_UNREAD_MS).toISOString();
   for (const it of fresh) {
     if (hasDateHint(it)) candidates.push(it);
-    else if (!unread.has(it.id) || it.fetched_at < retryAfter) skipped.push(it);
+    else if (!unread.has(it.id) || it.fetched_at < retryAfter)
+      skip(it, "sem_data");
   }
   // Dentro do teto, rolê primeiro; duplicata da mesma matéria sai do lote.
   const { keep: ranked, dupes } = rankCandidates(candidates);
-  if (dupes.length)
-    console.log(
-      `[extract] ${dupes.length} duplicata(s) da mesma matéria fora do lote`,
-    );
-  skipped.push(...dupes);
+  for (const it of dupes) skip(it, "duplicata");
   const batch = ranked.slice(0, env.digestMaxItems);
   if (ranked.length > batch.length)
     console.warn(
@@ -292,13 +364,33 @@ export async function extractEvents(today: string): Promise<number> {
     );
 
   const batches = chunk(batch, BATCH);
-  const counts = await pool(batches, CONCURRENCY, (b) => runBatch(today, b));
-  const stored = counts.reduce<number>((a, b) => a + (b ?? 0), 0);
-  const done = batches.filter((_, i) => counts[i] !== null).flat();
+  const results = await pool(batches, CONCURRENCY, (b) => runBatch(today, b));
+  let stored = 0;
+  const rejected: BatchResult["rejected"] = new Map();
+  const done = batches.filter((_, i) => results[i] !== null).flat();
+  for (const r of results) {
+    if (!r) continue;
+    stored += r.stored;
+    for (const [id, why] of r.reasons) reason.set(id, why);
+    for (const [why, titles] of r.rejected)
+      for (const t of titles) push(rejected, why, t);
+  }
 
-  markDigested([...done, ...skipped].map((it) => it.id));
-  console.log(
-    `[extract] ${stored} eventos de ${batch.length} itens com data (${skipped.length} sem data descartados, ${queue.length} na fila)`,
+  markDigested(
+    [...done, ...skipped].map((it) => it.id),
+    (id) => reason.get(id) ?? null,
   );
+  // Um resumo por rodada, sempre (não só com DEBUG_EXTRACT): quanto saiu da
+  // fila e por quê. O motivo de cada item fica em items.skip_reason.
+  const motivos = tally(reason.values());
+  console.log(
+    `[extract] ${stored} eventos de ${batch.length} itens enviados à IA (${queue.length} na fila${motivos ? `; descartes: ${motivos}` : ""})`,
+  );
+  for (const [why, titles] of [...rejected].sort(([a], [b]) =>
+    a.localeCompare(b),
+  ))
+    console.log(
+      `[extract] ${titles.length} evento(s) recusado(s) (${why}): ${sample(titles)}`,
+    );
   return stored;
 }

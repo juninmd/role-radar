@@ -214,6 +214,26 @@
     max-width: 45vw;
   }
 }
+/* Celular estreito (iPhone 13 = 390px): quatro botões com texto inteiro não
+   cabiam numa linha e "Filtros" saía da tela. Abaixo de 480px, "Perto de mim"
+   vira "Perto" e Compartilhar fica só no ícone (o nome vem do aria-label). */
+.hide-xs {
+  display: inline;
+}
+@media (max-width: 480px) {
+  .hide-xs {
+    display: none;
+  }
+  .top-actions .btn {
+    flex: 1 1 auto;
+    min-width: 44px;
+  }
+  /* "No filtro" repete a contagem que já aparece ao lado de Cards/Lista; sai
+     do celular e devolve espaço para os outros números. */
+  .stat:last-child {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
