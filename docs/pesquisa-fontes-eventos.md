@@ -91,3 +91,30 @@ Este documento cataloga de forma exaustiva todas as fontes de eventos pesquisada
 ## 4. Diretrizes para Futuras Expansões
 1. **Prioridade Geográfica:** Franca (`cityRank = 0`) tem precedência absoluta nos digests do Telegram e no cabeçalho do radar web. Cidades vizinhas (`cityRank = 1`) e Ribeirão Preto (`cityRank = 2`) são agregadas como complemento rodoviário.
 2. **Novas Casas de Show:** Antes de criar scraper, verificar se o estabelecimento vende via **Q2**, **OTicket**, **Sympla**, **Guichê Web** ou **Zig.tickets**, que já cobrem 90%+ das vendas estruturadas da região.
+
+---
+
+## 5. Rodada de 2026-12-06
+
+Busca na web por fontes que ainda não estavam nas seções acima. O ambiente
+desta rodada não alcançava os sites direto (proxy), então a leitura foi pelo
+conteúdo renderizado das páginas; nenhum endpoint JSON foi inspecionado.
+
+**Integradas (RSS, passam pelo `extractEvents()`):**
+
+| Fonte | Feed | Observação |
+|---|---|---|
+| Jornal da USP – Eventos Ribeirão | `jornal.usp.br/?cat=34290&feed=rss2` | concertos gratuitos, saraus, corais do campus de RP; ~metade é evento acadêmico |
+| F3 Notícias – Cultura e artes | `f3noticias.com.br/categoria/entretenimento/cultura-e-artes/feed/` | portal de Franca; ~1 post/mês |
+
+**Candidatas, por valor:**
+
+| # | Fonte | URL | Formato | O que tem | Por que não entrou |
+|---|---|---|---|---|---|
+| 1 | Revide – Agenda Cultural | `revide.com.br/agenda-cultural/` | HTML, data `DD/MM/AAAA` acima de cada item + linha "horário · local" | ~20 eventos de RP em dez/2026, muitos fora das bilheterias: Rolê na Praça, Goa Lounge, Pitty no CHF Espaço Cultural, Toca do Jack, concertos na Catedral, feira do Coletivo | precisa de scraper próprio e do HTML cru (não capturado nesta rodada). Seletor de mês/ano existe, parâmetros não vistos. Título é manchete: usar o slug/linha de local para casar no dedupe |
+| 2 | running.life – calendário | `running.life/calendario-corridas/brasil/sao-paulo/{franca,ribeirao-preto}` | HTML server-side, página por cidade | Franca 3 provas (20/12/2026, 19/09/2027, 02/10/2027); RP ~22 (inclui Sertãozinho e Brodowski), **com ano** e distâncias; link de inscrição (OTicket Play, TFSports) | scraper novo; complementa a CorridasBR, que vem sem ano. Paginação na página de RP (2 páginas) |
+| 3 | Shotgun | `shotgun.live/pt-br/cities/ribeirao-preto` | Next.js | já vendeu show em Franca (Criolo no Villa Eventos, 2024), hoje 0 eventos futuros | sem volume; rever em 2027 |
+| 4 | Em Ribeirão | `emribeirao.com` (seção Lazer e Cultura) | portal | matérias de teatro/show em RP | `/feed/` não respondeu |
+| 5 | Ticket Fairy | `ticketfairy.com/events-in-franca` | HTML | página de Franca existe | 0 eventos |
+
+**Verificadas sem ganho:** Fever (`concerts-festivals` e `things-to-do` de RP só repetem Candlelight + vale-presente), BaresSP (páginas de casas do interior sem agenda), Mercado & Eventos (feiras de negócio; API não respondeu), CBN Ribeirão (sem feed nem data), noticias-do-brasil.news ("agenda cultural Ribeirão e Franca" semanal, reescrita de matérias da EPTV que já entram pelo G1).
