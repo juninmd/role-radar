@@ -263,5 +263,28 @@ Regras do digest:
       name: "F3 Notícias Franca (cultura)",
       url: "https://www.f3noticias.com.br/categoria/entretenimento/cultura-e-artes/feed/",
     },
+    {
+      // Notícias da Prefeitura de Sertãozinho (portal Instar, /portal/rss).
+      // Show municipal gratuito sai aqui antes de qualquer jornal: o
+      // aniversário de 130 anos com Gusttavo Lima (04/12/2026), a Corrida da
+      // Cidade e o festival gastronômico de fim de ano. O feed só traz as 5
+      // últimas, com pubDate "AAAA-MM-DD hh:mm:ss" e <image> dentro do item.
+      name: "Prefeitura de Sertãozinho",
+      url: "https://www.sertaozinho.sp.gov.br/portal/rss",
+    },
+    {
+      // Prefeitura de Bebedouro (Joomla/K2). Maioria é serviço público, mas
+      // traz o que é da prefeitura e não vende ingresso: chegada do Papai
+      // Noel na Praça da Matriz, cursos gratuitos, Natal.
+      name: "Prefeitura de Bebedouro",
+      url: "https://www.bebedouro.sp.gov.br/portal/index.php/ver-todas-as-noticias?format=feed&type=rss",
+    },
+    {
+      // Prefeitura de Sales Oliveira (Instar, mesmo formato de Sertãozinho).
+      // Pouco volume; o setor de cultura anuncia ali a programação própria
+      // ("Natal para Todos" na Praça Santa Rita, sábados de dezembro).
+      name: "Prefeitura de Sales Oliveira",
+      url: "https://www.salesoliveira.sp.gov.br/portal/rss",
+    },
   ],
 };

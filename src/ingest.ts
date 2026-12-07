@@ -14,7 +14,14 @@ import {
 const MAX_FEED = 5_000_000;
 
 const parser = new Parser({
-  customFields: { item: [["media:content", "media"]] },
+  customFields: {
+    item: [
+      ["media:content", "media"],
+      // Portal Instar das prefeituras (Sertãozinho, Sales Oliveira) põe
+      // <image><url>…</url></image> dentro de cada item.
+      ["image", "itemImage"],
+    ],
+  },
 });
 
 /**
@@ -43,7 +50,10 @@ const itemImage = (it: Record<string, unknown>): string | null => {
   if (enclosure?.url && (enclosure.type ?? "").startsWith("image"))
     return enclosure.url;
   const media = it.media as { $?: { url?: string } } | undefined;
-  return media?.$?.url ?? null;
+  if (media?.$?.url) return media.$.url;
+  const instar = it.itemImage as { url?: unknown[] } | undefined;
+  const url = instar?.url?.[0];
+  return typeof url === "string" && url.trim() ? url.trim() : null;
 };
 
 const hash = (s: string) => createHash("sha1").update(s).digest("hex");
