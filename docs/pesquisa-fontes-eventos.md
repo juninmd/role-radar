@@ -118,3 +118,51 @@ conteúdo renderizado das páginas; nenhum endpoint JSON foi inspecionado.
 | 5 | Ticket Fairy | `ticketfairy.com/events-in-franca` | HTML | página de Franca existe | 0 eventos |
 
 **Verificadas sem ganho:** Fever (`concerts-festivals` e `things-to-do` de RP só repetem Candlelight + vale-presente), BaresSP (páginas de casas do interior sem agenda), Mercado & Eventos (feiras de negócio; API não respondeu), CBN Ribeirão (sem feed nem data), noticias-do-brasil.news ("agenda cultural Ribeirão e Franca" semanal, reescrita de matérias da EPTV que já entram pelo G1).
+
+---
+
+## 6. Rodada de 2026-12-07: sites das prefeituras
+
+Varredura dos sites oficiais das cidades de `REGION_CITIES` atrás de agenda ou
+feed. A nuvem do Claude continua sem acesso direto (proxy bloqueia todos esses
+hosts), então a leitura foi pelo conteúdo renderizado; o formato dos feeds
+integrados foi reproduzido em `test/prefeituras-rss.test.ts` e passa pelo
+`ingest()` de verdade.
+
+**Padrão encontrado:** quase nenhuma prefeitura tem agenda estruturada. As que
+usam o portal **Instar** (`/portal/...`: Sertãozinho, Morro Agudo, Patrocínio
+Paulista, Sales Oliveira, Ipuã) têm `/portal/agenda/4/` vazia ou parada em
+2021, mas expõem `/portal/rss` com as 5 últimas notícias. Esse RSS foge do
+padrão: `pubDate` "AAAA-MM-DD hh:mm:ss", `<img>` cru na descrição e `<image>`
+dentro do item (o ingest passou a ler essa foto).
+
+**Integradas (RSS, passam pelo `extractEvents()`):**
+
+| Fonte | Feed | Observação |
+|---|---|---|
+| Prefeitura de Sertãozinho | `sertaozinho.sp.gov.br/portal/rss` | 3 de 5 itens eram evento (130 anos com Gusttavo Lima, Corrida da Cidade, agenda esportiva) |
+| Prefeitura de Bebedouro | `bebedouro.sp.gov.br/portal/index.php/ver-todas-as-noticias?format=feed&type=rss` | Joomla/K2, 10 itens; 2 eventos (Papai Noel na Praça da Matriz, cursos de Natal) |
+| Prefeitura de Sales Oliveira | `salesoliveira.sp.gov.br/portal/rss` | Instar; "Natal para Todos" aos sábados de dezembro na Praça Santa Rita |
+
+**Verificadas sem ganho:**
+
+| Cidade | O que tem | Motivo |
+|---|---|---|
+| Ribeirão Preto | `ribeiraopreto.sp.gov.br/portal/cultura/agenda` | robots.txt bloqueia leitura automática; não deu para validar |
+| Franca | `franca.sp.gov.br` | página veio binária / robots.txt inacessível; a agenda de turismo já é coletada (`turismo.ts`) |
+| Batatais | `/noticias` com bastante evento (Natal Encantado, Dia do Samba); `/cidade/eventos` é calendário anual fixo sem datas | sem RSS (site da 3dots); precisaria de scraper com o HTML cru — **candidata** |
+| Uberaba | `portal.uberaba.mg.gov.br/noticias_vejamais` (ex.: show na Feira do Produtor) | sem RSS nem agenda; scraper exigiria HTML cru — **candidata** |
+| Morro Agudo, Patrocínio Paulista | Instar `/portal/rss` | só recapitulação de evento já ocorrido; agenda vazia |
+| Ipuã | Instar | RSS parado desde mai/2026; agenda só com reuniões de 2021 |
+| Ituverava | WordPress `/feed/` | 2 itens (vacina, IPTU 2025) |
+| Orlândia | WordPress `/novo/feed/` | só pregões e licitações |
+| São Joaquim da Barra | portal ZC Sistemas (`.xhtml`) | sem RSS nem agenda |
+| Pedregulho, Cristais Paulista, Restinga | portal `todas_noticias.html` | sem RSS nem agenda |
+| Guará, Rifaina | sites próprios | sem RSS; Rifaina só tem página da Casa da Cultura |
+| Barretos, Igarapava | página só com "Aguarde..."/título (SPA) | conteúdo não renderiza fora do navegador |
+| Cajuru, Miguelópolis, Nuporanga | — | site não respondeu |
+| Visite Sertãozinho | `visitesertaozinho.com.br` | sem agenda |
+| SESI Cultura MG (Uberaba) | `fiemg.com.br/sesi-cultura/programacao` | ingressos saem pelo Sympla, que já cobre Uberaba |
+
+Revide e running.life (rodada anterior) seguem como candidatas: o HTML cru
+continua inacessível daqui.
