@@ -50,6 +50,10 @@ const ev = (over: Partial<CatalogEvent> = {}): CatalogEvent => ({
   endDate: null,
   createdAt: "2026-12-10T00:00:00Z",
   weather: null,
+  status: null,
+  endTime: null,
+  ageRating: null,
+  address: null,
   ...over,
 });
 

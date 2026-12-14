@@ -8,8 +8,10 @@ import {
 import { cityRank, norm, REGION_CITIES } from "./config/region.ts";
 import { topic } from "./config/topic.ts";
 import {
+  AVISA_STATUS,
   blockSent,
   brokenSources,
+  clearStatusChange,
   type Event,
   enrichEvent,
   eventsBetween,
@@ -17,6 +19,7 @@ import {
   markBlockSent,
   markEventsLaunched,
   markEventsPosted,
+  pendingStatusChanges,
   pruneDigestRunsBefore,
   pruneDisallowedCities,
   pruneEventsBefore,
@@ -25,11 +28,17 @@ import {
   pruneOnlineEvents,
   pruneOrphanReminders,
   pruneSourceRunsBefore,
+  pruneStatusChanges,
   recordSourceRun,
+  remindedEvents,
+  reminderChats,
   remindersOn,
+  removeReminder,
   unannouncedFutureEvents,
 } from "./db.ts";
 import { extractEvents } from "./extract.ts";
+import { pruneLists } from "./lists.ts";
+import { pool } from "./pool.ts";
 import { syncArticket } from "./sources/articket.ts";
 import { syncBasquete } from "./sources/basquete.ts";
 import { syncBilheteriaDigital } from "./sources/bilheteriadigital.ts";
@@ -51,7 +60,7 @@ import { syncIngressoNacional } from "./sources/ingressonacional.ts";
 import { syncMegabilheteria } from "./sources/megabilheteria.ts";
 import { syncMinhaEntrada } from "./sources/minhaentrada.ts";
 import { syncMultiplanHall } from "./sources/multiplanhall.ts";
-import { fetchDetails } from "./sources/ogimage.ts";
+import { fetchDetails, fetchPageMeta } from "./sources/ogimage.ts";
 import { syncOticket } from "./sources/oticket.ts";
 import { syncQ2Ingressos } from "./sources/q2ingressos.ts";
 import { syncSesc } from "./sources/sesc.ts";
@@ -402,6 +411,60 @@ export async function alertaFontes(today: string): Promise<void> {
   );
 }
 
+/**
+ * Relê a página de cada rolê com lembrete: é o único jeito de saber que ele
+ * esgotou, foi adiado ou cancelado entre o pedido e a véspera.
+ */
+export async function checaLembrados(today: string): Promise<void> {
+  const alvos = remindedEvents(today).filter((ev) => ev.link);
+  await pool(alvos, 4, async (ev) => {
+    const { image: _, ...campos } = await fetchPageMeta(ev.link as string);
+    if (Object.values(campos).some(Boolean)) enrichEvent(ev.id, campos);
+  });
+}
+
+const MUDANCA: Record<string, (ev: Event) => string> = {
+  ultimos: () => "🔥 *Últimos ingressos* para um rolê do seu lembrete",
+  esgotado: () => "🚫 *Esgotou* um rolê do seu lembrete",
+  adiado: () =>
+    "⏸️ *Adiado*: um rolê do seu lembrete mudou de data. Confira a nova no site de venda.",
+  cancelado: () =>
+    "❌ *Cancelado*: um rolê do seu lembrete não vai mais acontecer. Tirei dos seus lembretes.",
+};
+
+/**
+ * Quem tem lembrete de um rolê fica sabendo quando ele muda de status. Só
+ * apaga a mudança quando todos os chats confirmaram; `blockSent` impede o
+ * aviso duplo para quem já recebeu.
+ */
+export async function avisaMudancas(today: string): Promise<void> {
+  pruneStatusChanges(new Date(Date.now() - 7 * 86_400_000).toISOString());
+  for (const { status, event } of pendingStatusChanges()) {
+    // O status voltou atrás (lote extra) antes do aviso: nada a dizer.
+    if (event.status !== status || !AVISA_STATUS.includes(status)) {
+      clearStatusChange(event.id, status);
+      continue;
+    }
+    let todos = true;
+    for (const chat of reminderChats(event.id)) {
+      const bloco = `mudanca:${chat}:${event.id}:${status}`;
+      if (blockSent(today, bloco)) continue;
+      const ok = await sendTelegramTo(
+        chat,
+        `${MUDANCA[status](event)}\n\n${eventLines(event, today)}`,
+        status === "cancelado" ? [] : eventButtons(event),
+      );
+      if (!ok) {
+        todos = false;
+        continue;
+      }
+      markBlockSent(today, bloco);
+      if (status === "cancelado") removeReminder(chat, event.id);
+    }
+    if (todos) clearStatusChange(event.id, status);
+  }
+}
+
 /** Avisa, na véspera, cada chat que pediu lembrete de um rolê. */
 export async function lembraFavoritos(today: string): Promise<void> {
   const amanha = addDays(today, 1);
@@ -495,7 +558,10 @@ export async function digest(): Promise<void> {
   pruneDigestRunsBefore(today);
   pruneSourceRunsBefore(addDays(today, -30));
   pruneOrphanReminders();
+  pruneLists();
   await alertaFontes(today);
+  await checaLembrados(today);
+  await avisaMudancas(today);
   await lembraFavoritos(today);
   await avisaAlertas(today);
   pruneAlertHits();
@@ -535,7 +601,7 @@ export async function digest(): Promise<void> {
     ev.end_time ??= d.end_time;
     ev.age_rating ??= d.age_rating;
     ev.address ??= d.address;
-    if (d.status) ev.status = d.status;
+    if (d.status || d.statusLido) ev.status = d.status;
   }
   // Uma consulta por cidade; previsão que falha só tira a linha do card.
   // Vai para todas as cidades com rolê nos 16 dias da previsão (e Franca,

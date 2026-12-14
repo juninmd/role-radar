@@ -32,6 +32,8 @@ export function parseQ2Detail(d: Q2Detail): {
   time: string | null;
   price: string | null;
   status: string | null;
+  /** Estoque informado: status null aí quer dizer "à venda". */
+  statusLido: boolean;
   trailer: string | null;
 } {
   const tickets = (d.sections ?? []).flatMap((s) => s?.tickets ?? []);
@@ -53,6 +55,7 @@ export function parseQ2Detail(d: Q2Detail): {
       : null,
     // Esgotado só com ingressos listados e nenhum disponível.
     status: tickets.length && estoque.every((n) => n <= 0) ? "esgotado" : null,
+    statusLido: estoque.some(Number.isFinite),
     // Embed do YouTube vira link assistível no botão de trailer.
     trailer: video
       ? video.replace(
@@ -147,9 +150,13 @@ export async function syncQ2Ingressos(today: string): Promise<number> {
         image: ev.ImageHomeEvent ?? ev.ImageEvent ?? null,
         trailer: extra?.trailer ?? null,
       });
-      // Esgotar é o que muda entre rodadas; detalhe que falhou não apaga o status.
+      // Esgotar é o que muda entre rodadas; detalhe que falhou não apaga o
+      // status, mas lote extra aberto depois do esgotado volta a "à venda".
       if (extra)
-        enrichEvent(eventId(ev.Name.trim(), date), { status: extra.status });
+        enrichEvent(eventId(ev.Name.trim(), date), {
+          status: extra.status,
+          statusLido: extra.statusLido,
+        });
       stored++;
     }
     console.log(

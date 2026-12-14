@@ -1,7 +1,7 @@
 // Service worker: rede primeiro, cache como reserva. Assim um deploy novo
 // sempre chega (módulos de versões diferentes misturados quebram o app) e,
 // sem internet, a última lista vista continua abrindo.
-const CACHE = "rr-v1";
+const CACHE = "rr-v2";
 const SHELL = [
   "/",
   "/css/base.css",
@@ -17,6 +17,7 @@ const SHELL = [
   "/js/state.js",
   "/js/filters.js",
   "/js/detail.js",
+  "/js/lists.js",
   "/js/leaflet-loader.js",
   "/js/views/explore.js",
   "/js/views/card.js",
@@ -57,7 +58,12 @@ self.addEventListener("fetch", (e) => {
   // Só GET da própria origem; .ics é download, não precisa de cópia offline.
   if (req.method !== "GET" || url.origin !== location.origin) return;
   // Painel interno não fica em cache (traz a chave na URL).
-  if (url.pathname === "/agenda.ics" || url.pathname.endsWith("/status"))
+  // Votos da lista mudam a cada toque: sempre da rede.
+  if (
+    url.pathname === "/agenda.ics" ||
+    url.pathname.endsWith("/status") ||
+    url.pathname.startsWith("/api/listas")
+  )
     return;
   e.respondWith(
     fetch(req)

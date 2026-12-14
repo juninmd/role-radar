@@ -18,6 +18,8 @@ export interface PageMeta {
   description: string | null;
   /** "esgotado", "ultimos", "cancelado", "adiado"; null = à venda ou sem informação. */
   status: string | null;
+  /** A página tinha um schema.org/Event: status null aí quer dizer "à venda". */
+  statusLido: boolean;
   end_time: string | null;
   age_rating: string | null;
   address: string | null;
@@ -29,6 +31,7 @@ const VAZIO: PageMeta = {
   time: null,
   description: null,
   status: null,
+  statusLido: false,
   end_time: null,
   age_rating: null,
   address: null,
@@ -131,6 +134,7 @@ export function parseEventLd(html: string): Omit<PageMeta, "image"> {
     // Descrição curta demais é slogan da bilheteria, não do evento.
     description: desc.length >= 40 ? desc : null,
     status,
+    statusLido: true,
     end_time: fim && fim !== hora ? fim : null,
     age_rating: faixaEtaria(String(ev.typicalAgeRange ?? "")),
     address: endereco(rua),

@@ -203,6 +203,10 @@ function matchesPrice(it, f) {
     : it.priceMin <= Number(f.price);
 }
 
+/** Esgotado ou cancelado: não dá mais para ir (comprando agora). */
+export const isOff = (it) =>
+  it.status === "esgotado" || it.status === "cancelado";
+
 const norm = (t) =>
   (t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -213,6 +217,7 @@ export function applyFilters(items, f, today, favs) {
       f.kinds.includes(it.kind) &&
       (!f.onlyFav || favs.has(it.id)) &&
       (!f.onlyNew || it.isNew) &&
+      (!f.onlySale || !isOff(it)) &&
       (!f.cats.length || f.cats.includes(it.category)) &&
       (!f.cities.length || f.cities.includes(it.city)) &&
       (!f.periods.length ||
@@ -228,8 +233,10 @@ export function applyFilters(items, f, today, favs) {
             .join(" "),
         ).includes(q)),
   );
+  // No mesmo dia, esgotado e cancelado descem: o que ainda dá para ir vem antes.
   const byDate = (a, b) =>
     (a.date ?? "9999").localeCompare(b.date ?? "9999") ||
+    Number(isOff(a)) - Number(isOff(b)) ||
     (a.time ?? "99").localeCompare(b.time ?? "99");
   const sorters = {
     data: byDate,
@@ -264,6 +271,7 @@ export function todayPicks(items, today, favs, hour) {
     const hh = it.time ? Number(it.time.slice(0, 2)) : null;
     return (
       (favs.has(it.id) ? 8 : 0) +
+      (it.status === "esgotado" ? -20 : 0) +
       (hh === null ? 1 : hh >= hour ? 3 : 0) +
       (hh !== null && hh >= 17 ? 2 : 0) +
       (/^https?:\/\//i.test(it.image ?? "") ? 1 : 0) +
@@ -274,6 +282,8 @@ export function todayPicks(items, today, favs, hour) {
     .filter(
       (it) =>
         it.kind === "evento" &&
+        // Cancelado não é rolê de hoje; esgotado fica, mas no fim.
+        it.status !== "cancelado" &&
         it.date &&
         it.date <= today &&
         (it.endDate ?? it.date) >= today,

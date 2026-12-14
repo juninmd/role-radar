@@ -29,6 +29,7 @@ export const DEFAULT_FILTERS = {
   sort: "data", // data | distancia | preco
   onlyFav: false,
   onlyNew: false,
+  onlySale: false, // esconde esgotado e cancelado
 };
 
 // Opções do slider de distância; o hash só aceita estas (0 = sem limite).

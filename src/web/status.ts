@@ -18,6 +18,8 @@ export interface FeedHealth {
   total: number;
   events: number;
   pending: number;
+  /** Viraram evento só na segunda chance (manchete renomeada). */
+  rescued: number;
   /** Motivo de descarte → quantos itens, do maior para o menor. */
   reasons: [string, number][];
 }
@@ -104,12 +106,13 @@ export function buildStatus(today: string): StatusReport {
         source: string;
         digested: number;
         skip_reason: string | null;
+        rescued: number;
         n: number;
       },
       [string]
     >(
-      `SELECT source, digested, skip_reason, COUNT(*) AS n FROM items
-       WHERE fetched_at >= ?1 GROUP BY source, digested, skip_reason`,
+      `SELECT source, digested, skip_reason, rescued, COUNT(*) AS n FROM items
+       WHERE fetched_at >= ?1 GROUP BY source, digested, skip_reason, rescued`,
     )
     .all(`${from}T00:00:00`);
   const feeds = new Map<string, FeedHealth & { r: Map<string, number> }>();
@@ -119,13 +122,16 @@ export function buildStatus(today: string): StatusReport {
       total: 0,
       events: 0,
       pending: 0,
+      rescued: 0,
       reasons: [],
       r: new Map(),
     };
     f.total += r.n;
     if (!r.digested) f.pending += r.n;
-    else if (r.skip_reason === null) f.events += r.n;
-    else f.r.set(r.skip_reason, (f.r.get(r.skip_reason) ?? 0) + r.n);
+    else if (r.skip_reason === null) {
+      f.events += r.n;
+      if (r.rescued) f.rescued += r.n;
+    } else f.r.set(r.skip_reason, (f.r.get(r.skip_reason) ?? 0) + r.n);
     feeds.set(r.source, f);
   }
   const exhausted =
@@ -209,12 +215,13 @@ export function renderStatus(s: StatusReport): string {
             .join("")}</ul>`
         : "<p>Nenhum descarte.</p>";
       return `<details>
-  <summary><b>${esc(f.name)}</b><span class="num">${f.total} itens · ${f.events} viraram evento${f.pending ? ` · ${f.pending} na fila` : ""}</span></summary>
+  <summary><b>${esc(f.name)}</b><span class="num">${f.total} itens · ${f.events} viraram evento${f.rescued ? ` (${f.rescued} na segunda chance)` : ""}${f.pending ? ` · ${f.pending} na fila` : ""}</span></summary>
   ${motivos}
 </details>`;
     })
     .join("\n");
   const secas = s.sources.filter((f) => f.state === "secou").length;
+  const rescued = s.feeds.reduce((n, f) => n + f.rescued, 0);
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -227,7 +234,7 @@ export function renderStatus(s: StatusReport): string {
 <body>
 <main>
 <h1>Saúde das fontes</h1>
-<p class="muted">Últimos ${STATUS_DAYS} dias (${br(s.dates[0])} a ${br(s.today)}). ${secas ? `<b>${secas} fonte(s) secaram.</b>` : "Nenhuma fonte secou."} Fila da IA: ${s.queue.pending} item(ns)${s.queue.exhausted ? `, ${s.queue.exhausted} esgotado(s)` : ""}.</p>
+<p class="muted">Últimos ${STATUS_DAYS} dias (${br(s.dates[0])} a ${br(s.today)}). ${secas ? `<b>${secas} fonte(s) secaram.</b>` : "Nenhuma fonte secou."} Fila da IA: ${s.queue.pending} item(ns)${s.queue.exhausted ? `, ${s.queue.exhausted} esgotado(s)` : ""}.${rescued ? ` ♻️ ${rescued} rolê(s) recuperado(s) na segunda chance (manchete renomeada).` : ""}</p>
 <h2>Raspadores e bilheterias</h2>
 <div class="scroll"><table>
 <thead><tr><th>Fonte</th><th>Eventos por dia</th><th>Hoje</th><th>Último evento</th><th>Estado</th></tr></thead>

@@ -7,6 +7,7 @@ import {
 } from "./data.js";
 import { initDetail, openDetail } from "./detail.js";
 import { renderFilters } from "./filters.js";
+import { listable, openList, sendList } from "./lists.js";
 import {
   emit,
   readHash,
@@ -141,6 +142,19 @@ function renderDock() {
         ),
     ),
     // replaceChildren(null) vira o texto "null": o botão entra como lista, vazia se não couber.
+    ...(listable(favs).length
+      ? [
+          h(
+            "button",
+            {
+              type: "button",
+              class: "btn small",
+              onclick: () => sendList(favs),
+            },
+            "📨 Mandar para a galera",
+          ),
+        ]
+      : []),
     ...(favs.length >= 2
       ? [
           h(
@@ -302,6 +316,8 @@ $("toggle-filters").addEventListener("click", () => {
 
 // /e/<id> é o link próprio do evento (prévia com pôster no WhatsApp); #item= é o formato antigo.
 const itemFromPath = /^\/e\/([a-f0-9]{8,64})\/?$/i.exec(location.pathname)?.[1];
+// /l/<código> é a lista que alguém mandou para o grupo: abre para votar.
+const listFromPath = /^\/l\/([a-z0-9]{8})\/?$/.exec(location.pathname)?.[1];
 const itemFromHash =
   itemFromPath ?? new URLSearchParams(location.hash.slice(1)).get("item");
 readHash();
@@ -314,6 +330,7 @@ if (itemFromHash) {
   // Rolê que já passou: o link abre o app normal, na raiz.
   else if (itemFromPath) history.replaceState(null, "", `/${location.hash}`);
 }
+if (listFromPath) openList(listFromPath);
 // O CronJob atualiza o banco 1x/dia; aba aberta pega a novidade sozinha.
 setInterval(() => {
   if (document.visibilityState === "visible") load();
