@@ -1,6 +1,7 @@
 import { env } from "../config/env.ts";
 import { canonicalTitle, eventsBetween } from "../db.ts";
 import type { CinemaDay } from "../sources/cinema.ts";
+import type { Previsao } from "../sources/clima.ts";
 import { FRANCA_SPOTS, getDailySpot } from "../sources/spots.ts";
 import { type Category, categorize, parsePrice } from "./classify.ts";
 import { geoKey, type Place } from "./geocode.ts";
@@ -33,7 +34,12 @@ export interface CatalogEvent {
   endDate: string | null;
   /** Quando o rolê entrou no radar (ISO) — o selo "novo" sai daqui. */
   createdAt: string;
+  /** Previsão do dia na cidade do rolê (Open-Meteo, gravada no digest). */
+  weather: Previsao | null;
 }
+
+/** Cidade → dia → previsão, como o digest grava no snapshot "clima". */
+export type WeatherMap = Record<string, Record<string, Previsao>>;
 
 export interface CatalogSpot {
   id: string;
@@ -56,6 +62,18 @@ export interface Catalog {
   /** @usuário do bot (sem @), para o link "Lembrar no Telegram"; null = sem bot. */
   botUsername: string | null;
   cinema: { at: string; days: (CinemaDay & { pin: Pin | null })[] } | null;
+  /** Tempo de hoje em Franca, para o bloco "Hoje" do dashboard. */
+  weatherToday: Previsao | null;
+}
+
+/** Previsão do dia na cidade (nome cru do evento, canonizado aqui). */
+export function weatherFor(
+  map: WeatherMap | null,
+  city: string | null,
+  date: string,
+): Previsao | null {
+  const c = resolveCity(city);
+  return (c && map?.[c]?.[date]) || null;
 }
 
 /** Só http(s): texto de fonte externa nunca vira `javascript:` num href. */
@@ -126,6 +144,7 @@ export function dedupeEvents(events: CatalogEvent[]): CatalogEvent[] {
 
 export function buildCatalog(today: string): Catalog {
   const coords = allCoords();
+  const weather = loadSnapshot<WeatherMap>("clima")?.value ?? null;
   const events = eventsBetween(today, "9999-12-31").map(
     (ev): CatalogEvent => ({
       id: ev.id,
@@ -150,6 +169,7 @@ export function buildCatalog(today: string): Catalog {
       trailer: safeUrl(ev.trailer),
       endDate: ev.end_date,
       createdAt: ev.created_at,
+      weather: weatherFor(weather, ev.city, ev.date < today ? today : ev.date),
     }),
   );
   const spots = FRANCA_SPOTS.map(
@@ -172,6 +192,7 @@ export function buildCatalog(today: string): Catalog {
     events: dedupeEvents(events),
     spots,
     botUsername: env.telegramBotUsername || null,
+    weatherToday: weatherFor(weather, "Franca", today),
     cinema: (() => {
       const snap = loadSnapshot<CinemaDay[]>("cinema");
       if (!snap) return null;

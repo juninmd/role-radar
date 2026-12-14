@@ -171,3 +171,36 @@ export function toast(msg) {
 
 export const reducedMotion = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Códigos WMO agrupados no que importa para sair de casa (igual ao digest).
+export const sky = (code) =>
+  code >= 95
+    ? "⛈️"
+    : code >= 80
+      ? "🌦️"
+      : code >= 51
+        ? "🌧️"
+        : code >= 45
+          ? "🌫️"
+          : code === 3
+            ? "☁️"
+            : code >= 1
+              ? "🌤️"
+              : "☀️";
+
+/** Chance de chuva a partir da qual o rolê ganha o selo ☔. */
+export const RAIN_ALERT = 60;
+
+/** "🌦️ 18–29°C · 60% de chuva"; chuva abaixo de 20% não é citada. */
+export function fmtWeather(w) {
+  if (!w) return null;
+  const chuva =
+    w.chuva !== null && w.chuva >= 20 ? ` · ${w.chuva}% de chuva` : "";
+  return `${sky(w.code)} ${Math.round(w.min)}–${Math.round(w.max)}°C${chuva}`;
+}
+
+/** Link próprio do evento: o servidor põe pôster e data na prévia do WhatsApp. */
+export const eventUrl = (it) =>
+  it.kind === "evento" && /^[a-f0-9]{8,64}$/i.test(it.id)
+    ? `${location.origin}/e/${it.id}`
+    : `${location.origin}/#${new URLSearchParams({ item: it.id })}`;

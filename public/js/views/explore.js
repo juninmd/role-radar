@@ -1,4 +1,4 @@
-import { icsQuery, weekendDays } from "../data.js";
+import { alertPayload, icsQuery, todayPicks, weekendDays } from "../data.js";
 import { openDetail } from "../detail.js";
 import { setFilters, setLayout, state, toggleFav } from "../state.js";
 import {
@@ -6,6 +6,7 @@ import {
   CATS,
   fmtKm,
   fmtPrice,
+  fmtWeather,
   h,
   humanDay,
   safeUrl,
@@ -235,13 +236,86 @@ function icsLinks() {
   ];
 }
 
+const NIGHT_FROM = 17;
+const nowHour = () =>
+  Number(
+    new Date().toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      hour12: false,
+      timeZone: "America/Sao_Paulo",
+    }),
+  );
+
+/**
+ * Primeira coisa da tela: os rolês de hoje num carrossel, com o tempo em
+ * Franca. Só aparece na visão "todos os dias" ordenada por data, em cards:
+ * com dia, busca ou lista escolhidos, a pessoa já sabe o que quer.
+ */
+function todayHero(items, today) {
+  const f = state.filters;
+  if (
+    f.day ||
+    f.when !== "tudo" ||
+    f.q.trim() ||
+    f.sort !== "data" ||
+    state.layout !== "cards"
+  )
+    return null;
+  const picks = todayPicks(items, today, state.favs, nowHour());
+  if (!picks.length) return null;
+  const night = nowHour() >= NIGHT_FROM;
+  const tempo = fmtWeather(state.catalog.weatherToday);
+  const sub = [
+    tempo && `${tempo} em Franca`,
+    `${picks.length} ${picks.length === 1 ? "rolê" : "rolês"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const el = h(
+    "section",
+    { class: "today-hero glass", "aria-labelledby": "today-title" },
+    h(
+      "div",
+      { class: "today-head" },
+      h("h2", { id: "today-title" }, night ? "Hoje à noite" : "Hoje"),
+      h("p", { class: "muted small" }, sub),
+    ),
+    h(
+      "div",
+      { class: "rail", role: "list" },
+      picks.map((it) => h("div", { role: "listitem" }, card(it))),
+    ),
+  );
+  return { el, ids: new Set(picks.map((it) => it.id)) };
+}
+
+function alertLink() {
+  const bot = state.catalog.botUsername;
+  const payload = alertPayload(state.filters);
+  if (!bot || !payload) return null;
+  return h(
+    "a",
+    {
+      class: "btn small",
+      href: `https://t.me/${encodeURIComponent(bot)}?start=${payload}`,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      title: "O bot avisa quando aparecer rolê novo com esta busca",
+    },
+    "🔔 Me avisa quando tiver",
+  );
+}
+
 export function renderExplore(root, items) {
   const today = state.catalog.today;
   // Filtro novo volta à primeira página; trocar de formato mantém.
   const key = JSON.stringify(state.filters);
   if (key !== lastKey) shown = PAGE;
   lastKey = key;
-  const page = items.slice(0, shown);
+  const hero = todayHero(items, today);
+  // O bloco "Hoje" já mostra todos os rolês do dia: a lista começa amanhã.
+  const listed = hero ? items.filter((it) => !hero.ids.has(it.id)) : items;
+  const page = listed.slice(0, shown);
   // Agrupar por dia só faz sentido ordenando por data.
   const byDate = state.filters.sort === "data";
   let body;
@@ -251,6 +325,8 @@ export function renderExplore(root, items) {
       { class: "glass pad muted center" },
       "Nenhum rolê com esses filtros. Toque em “todos” na faixa de dias ou afrouxe o preço.",
     );
+  } else if (!page.length) {
+    body = null;
   } else if (!byDate) {
     body = block(page);
   } else {
@@ -289,6 +365,7 @@ export function renderExplore(root, items) {
     h(
       "div",
       { class: "explore-view" },
+      hero?.el ?? null,
       h(
         "div",
         { class: "explore-bar" },
@@ -303,11 +380,10 @@ export function renderExplore(root, items) {
           { class: "muted small" },
           `${items.length} ${items.length === 1 ? "rolê" : "rolês"}`,
         ),
-        // Agenda num arquivo (Google, Apple, Outlook), recortada pelo filtro.
-        ...icsLinks(),
+        alertLink(),
       ),
       body,
-      items.length > shown
+      listed.length > shown
         ? h(
             "div",
             { class: "center pad" },
@@ -323,10 +399,13 @@ export function renderExplore(root, items) {
                   root.querySelector('[data-focus="mais"]')?.focus();
                 },
               },
-              `Mostrar mais (${items.length - shown})`,
+              `Mostrar mais (${listed.length - shown})`,
             ),
           )
         : null,
+      // Agenda num arquivo (Google, Apple, Outlook), recortada pelo filtro.
+      // Fica no fim: no celular, em cima, empurrava o primeiro rolê para baixo.
+      h("div", { class: "explore-foot" }, ...icsLinks()),
     ),
   );
 }

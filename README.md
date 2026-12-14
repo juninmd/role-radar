@@ -36,7 +36,7 @@ bilheterias + agendas + RSS ──► SQLite (dedupe) ──► curadoria com IA
 
 ### 🔎 Explorar
 
-Faixa de 14 dias com "calor" por dia e lista agrupada por data, em cards com foto ou em linhas compactas.
+Abre com o bloco **Hoje** (ou **Hoje à noite**, a partir das 17h): os rolês do dia num carrossel, com o tempo em Franca. Embaixo, faixa de 14 dias com "calor" por dia e lista agrupada por data, em cards com foto ou em linhas compactas. Rolê com 60% ou mais de chance de chuva ganha o selo ☔.
 
 ![Aba Explorar](docs/screenshots/explorar.webp)
 
@@ -60,7 +60,9 @@ Dois modos: **Sorteio** (quiz de com quem, vibe, quando, orçamento e distância
 
 **Também tem:** busca e filtros (tipo, quando, período, vibe, cidade, preço, distância, favoritos, só novidades), tudo no hash da URL para compartilhar o link já filtrado; selo **NOVO** no que entrou nas últimas 24h; favoritos no `localStorage`; "Perto de mim"; tema claro e escuro (segue o sistema, com botão para trocar); instalável como app (PWA), abrindo a última lista sem internet; prévia com imagem ao compartilhar o link; e agenda `.ics` para baixar ou assinar, recortada pelo filtro atual.
 
-**Rotas:** `/` (app), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health`.
+No detalhe de um evento aparecem a previsão do tempo do dia (Open-Meteo, gravada pelo digest) e, quando o local tem endereço, os bares, restaurantes e cafés dos lugares fixos a até 1,5 km (**Antes do rolê, perto dali**). Com uma busca, cidade ou vibe escolhida, o botão **🔔 Me avisa quando tiver** abre o bot com o alerta pronto.
+
+**Rotas:** `/` (app), `/e/<id>` (link próprio do evento: a prévia do WhatsApp mostra capa, data e local), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health` e `/status?chave=<STATUS_KEY>` (painel interno com a saúde das fontes; `/api/status` em JSON).
 
 > Os prints usam dados de exemplo gerados localmente.
 
@@ -75,6 +77,8 @@ No modo `--loop` (`bun start`), o bot faz long polling para os chats de `TELEGRA
 | `/categoria show\|teatro\|cinema\|…\|todas` | escolhe as categorias |
 | `/silenciar <cidade>` | liga/desliga uma cidade |
 | `/lembretes` | rolês que o bot vai lembrar na véspera (`/esquecer <id>` cancela) |
+| `/alerta <artista, local ou tipo> [em <cidade>]` | avisa quando aparecer rolê novo assim (ex.: `/alerta comedia em Franca`) |
+| `/alertas` | buscas salvas (`/desalertar <n>` apaga) |
 | `/ajuda` | comandos e preferências salvas |
 
 No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lembrete pronto (precisa de `TELEGRAM_BOT_USERNAME`). O digest diário também avisa quando uma fonte que trazia eventos fica dois dias seguidos sem nenhum.
@@ -103,7 +107,7 @@ bun run typecheck
 bun run lint           # biome check --write
 ```
 
-Também há um `Dockerfile` para rodar em container.
+Também há um `Dockerfile` para rodar em container. O banco fica em `/data` (volume), que a imagem já cria com dono `app` (uid 10001).
 
 ## Fallbacks
 
@@ -124,6 +128,9 @@ Cada rodada de extração imprime um resumo com os descartes por motivo e uma am
 | `ia_sem_evento` | a IA leu e não achou evento com data |
 | `manchete` | a IA devolveu a manchete como nome do evento |
 | `ja_passou` / `data_invalida` | data do evento no passado ou fora do formato |
+| `tentativas_esgotadas` | a IA falhou com o item 3 vezes; ele sai da fila |
+
+O mesmo resumo, por fonte e nos últimos 14 dias, fica no painel `/status?chave=<STATUS_KEY>`.
 
 ```sh
 sqlite3 data/store.db "SELECT skip_reason, source, title FROM items WHERE title LIKE '%Gusttavo%'"
@@ -141,6 +148,7 @@ Copie `.env.example` para `.env` (o Bun carrega sozinho). Todas as variáveis s�
 | `TELEGRAM_BOT_TOKEN` | — | sem token, o digest vai para o console |
 | `TELEGRAM_CHAT_IDS` | — | chat ids separados por vírgula |
 | `TELEGRAM_BOT_USERNAME` | — | @ do bot, sem o `@`; liga o botão "Lembrar no Telegram" do site |
+| `STATUS_KEY` | — | chave do painel `/status`; vazio deixa o painel desligado |
 | `PUBLIC_URL` | — | endereço público do dashboard para a prévia de link; vazio usa o Host da requisição |
 | `CRON_INGESTION` / `CRON_DIGEST` | `*/30 * * * *` / `0 11 * * *` | agendas do `--loop` (UTC; 11h UTC = 8h BRT) |
 | `DB_PATH` | `./data/store.db` | arquivo SQLite |

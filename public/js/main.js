@@ -98,8 +98,23 @@ function renderStats(visible) {
     minute: "2-digit",
     timeZone: "America/Sao_Paulo",
   });
-  $("updated").textContent =
-    `atualizado às ${at} · Franca, Ribeirão e região (até 100 km)`;
+  const nHoje = ev.filter((it) => it.date === today).length;
+  const nGratis = ev.filter((it) => it.priceMin === 0).length;
+  $("updated").replaceChildren(
+    `atualizado às ${at}`,
+    h(
+      "span",
+      { class: "region-label" },
+      " · Franca, Ribeirão e região (até 100 km)",
+    ),
+    // No celular os contadores saem da topbar e viram esta linha: o primeiro
+    // rolê sobe para a primeira tela.
+    h(
+      "span",
+      { class: "mobile-sum" },
+      ` · ${ev.length} ${ev.length === 1 ? "rolê" : "rolês"} · ${nHoje} hoje · ${nGratis} grátis`,
+    ),
+  );
   // Região viva só com a contagem: anunciar a página inteira a cada render era ruído.
   $("count").textContent =
     `${visible} ${visible === 1 ? "rolê" : "rolês"} no filtro`;
@@ -285,7 +300,10 @@ $("toggle-filters").addEventListener("click", () => {
   $("toggle-filters").setAttribute("aria-expanded", String(open));
 });
 
-const itemFromHash = new URLSearchParams(location.hash.slice(1)).get("item");
+// /e/<id> é o link próprio do evento (prévia com pôster no WhatsApp); #item= é o formato antigo.
+const itemFromPath = /^\/e\/([a-f0-9]{8,64})\/?$/i.exec(location.pathname)?.[1];
+const itemFromHash =
+  itemFromPath ?? new URLSearchParams(location.hash.slice(1)).get("item");
 readHash();
 initDetail();
 subscribe(render);
@@ -293,6 +311,8 @@ await load();
 if (itemFromHash) {
   const it = state.items.find((x) => x.id === itemFromHash);
   if (it) openDetail(it);
+  // Rolê que já passou: o link abre o app normal, na raiz.
+  else if (itemFromPath) history.replaceState(null, "", `/${location.hash}`);
 }
 // O CronJob atualiza o banco 1x/dia; aba aberta pega a novidade sozinha.
 setInterval(() => {

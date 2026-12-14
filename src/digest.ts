@@ -1,3 +1,10 @@
+import {
+  allAlerts,
+  describeAlert,
+  markAlertHits,
+  pendingAlertMatches,
+  pruneAlertHits,
+} from "./alerts.ts";
 import { cityRank, norm, REGION_CITIES } from "./config/region.ts";
 import { topic } from "./config/topic.ts";
 import {
@@ -410,6 +417,37 @@ export async function lembraFavoritos(today: string): Promise<void> {
   }
 }
 
+/**
+ * Busca salva ("/alerta …") que ganhou evento novo vira uma mensagem por
+ * alerta. Só marca como avisado o que o Telegram confirmou.
+ */
+export async function avisaAlertas(today: string): Promise<void> {
+  const futuros = eventsBetween(today, "9999-12-31");
+  for (const alerta of allAlerts()) {
+    const novos = pendingAlertMatches(alerta, futuros);
+    if (!novos.length) continue;
+    const rows = novos.slice(0, 8).map((ev) => {
+      const bits = [quando(ev.date, today), ev.time, ev.venue, ev.city]
+        .filter(Boolean)
+        .map((s) => mdSafe(String(s)))
+        .join(" · ");
+      return `• ${agendaTitle(ev)}\n  ${bits}`;
+    });
+    const mais =
+      novos.length > 8 ? `\n\n…e mais ${novos.length - 8} no site.` : "";
+    const ok = await sendTelegramTo(
+      alerta.chat_id,
+      `🔔 *Rolê novo no seu alerta* ${mdSafe(describeAlert(alerta))}\n\n${rows.join("\n\n")}${mais}\n\n/desalertar ${alerta.id} para parar`,
+      novos.length === 1 ? eventButtons(novos[0]) : undefined,
+    );
+    if (ok)
+      markAlertHits(
+        alerta.id,
+        novos.map((ev) => ev.id),
+      );
+  }
+}
+
 /** Extract events from pending items, post today's events + 7-day agenda + sightseeing spots. */
 export async function digest(): Promise<void> {
   const today = isoDay(new Date());
@@ -459,6 +497,8 @@ export async function digest(): Promise<void> {
   pruneOrphanReminders();
   await alertaFontes(today);
   await lembraFavoritos(today);
+  await avisaAlertas(today);
+  pruneAlertHits();
   pruneItemsBefore(new Date(Date.now() - 60 * 86_400_000).toISOString());
   // Foco exclusivo em Franca e microregião imediata.
   pruneDisallowedCities(REGION_CITIES.map(norm));
@@ -498,7 +538,21 @@ export async function digest(): Promise<void> {
     if (d.status) ev.status = d.status;
   }
   // Uma consulta por cidade; previsão que falha só tira a linha do card.
-  const tempo = await previsoes([...todays, ...novos].map((ev) => ev.city));
+  // Vai para todas as cidades com rolê nos 16 dias da previsão (e Franca,
+  // que abre o dashboard): o snapshot alimenta o clima do site.
+  const tempo = await previsoes([
+    "Franca",
+    ...[...todays, ...novos, ...eventsBetween(today, addDays(today, 15))].map(
+      (ev) => ev.city,
+    ),
+  ]);
+  if (tempo.size)
+    saveSnapshot(
+      "clima",
+      Object.fromEntries(
+        [...tempo].map(([cidade, dias]) => [cidade, Object.fromEntries(dias)]),
+      ),
+    );
   const card = (ev: Event) =>
     eventLines(ev, today, { clima: climaDoEvento(tempo, ev, today) });
 
