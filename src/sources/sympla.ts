@@ -1,7 +1,7 @@
 import { citySlug, inRegion, SEARCH_CITIES } from "../config/region.ts";
 import { upsertEvent } from "../db.ts";
 import { pool } from "../pool.ts";
-import { diaFinal, endereco } from "./comum.ts";
+import { diaFinal, endereco, PAGINAS_SEGURANCA } from "./comum.ts";
 import { readCapped } from "./public-url.ts";
 
 // Derivado de SEARCH_CITIES: a lista de cidades vive num lugar só, então
@@ -9,16 +9,13 @@ import { readCapped } from "./public-url.ts";
 const CITY_SLUGS = SEARCH_CITIES.map(citySlug);
 // Página de busca tem ~270 KB; o teto só corta resposta fora do normal.
 const MAX_HTML = 5_000_000;
-// Medido em 2026-07-26: as páginas 2-4 de franca-sp devolvem 24 eventos cada,
-// todos de FORA da região (o Sympla completa a lista com eventos de outras
-// cidades). Nas vizinhas a página 2 é requisição jogada fora: só a primeira.
+// Todas as páginas de cada cidade. O Sympla completa a lista da cidade com
+// eventos de OUTRAS cidades (medido em 2026-07-26: páginas 2-4 de franca-sp
+// eram 100% de fora), então a leitura para na primeira página sem nenhum
+// evento da região — depois dela só vem o resto do Brasil. Também para em
+// página incompleta (a última) e em página que só repete o que já veio.
 // Medido em 2026-12-14: ribeirao-preto-sp tinha 77 eventos (24 por página) e
-// os réveillons (Hard Rock, TRYP) só apareciam da página 3 em diante. Franca e
-// Ribeirão seguem página a página enquanto a anterior vier cheia e trouxer
-// algum evento da região, até DEEP_PAGES.
-const DEEP = new Set(["franca-sp", "ribeirao-preto-sp"]);
-const DEEP_PAGES = 6;
-// Abaixo disto a página não está cheia: é a última.
+// os réveillons (Hard Rock, TRYP) só apareciam da página 3 em diante.
 const FULL_PAGE = 20;
 
 interface SymplaEvent {
@@ -50,10 +47,17 @@ const localIso = (utc: string): string | null => {
 async function scrapePage(
   url: string,
   today: string,
-): Promise<{ stored: number; cards: number; regional: number }> {
+  seen: Set<string>,
+): Promise<{
+  stored: number;
+  cards: number;
+  regional: number;
+  fresh: number;
+}> {
   let n = 0;
   let cards = 0;
   let regional = 0;
+  let fresh = 0;
   try {
     const res = await fetch(url, {
       headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
@@ -71,6 +75,10 @@ async function scrapePage(
         continue;
       }
       if (!ev.name || !ev.url || !ev.start_date) continue;
+      if (!seen.has(ev.url)) {
+        seen.add(ev.url);
+        fresh++;
+      }
       // Páginas de cidade pequena vazam eventos de fora da região pedida.
       if (!inRegion(ev.location?.city)) continue;
       regional++;
@@ -124,7 +132,7 @@ async function scrapePage(
   } catch (err) {
     console.warn(`[sympla] falhou ${url}: ${err}`);
   }
-  return { stored: n, cards, regional };
+  return { stored: n, cards, regional, fresh };
 }
 
 /** Scrape Sympla city listings (RSC payload) into structured events. */
@@ -133,15 +141,18 @@ export async function syncSympla(today: string): Promise<number> {
   // vale a pena se a anterior veio cheia de evento da região.
   const perUrl = await pool(CITY_SLUGS, 5, async (slug) => {
     const base = `https://www.sympla.com.br/eventos/${slug}`;
-    const max = DEEP.has(slug) ? DEEP_PAGES : 1;
+    const seen = new Set<string>();
     let total = 0;
-    for (let page = 1; page <= max; page++) {
+    for (let page = 1; page <= PAGINAS_SEGURANCA; page++) {
       const r = await scrapePage(
         page === 1 ? base : `${base}?page=${page}`,
         today,
+        seen,
       );
       total += r.stored;
-      if (r.cards < FULL_PAGE || !r.regional) break;
+      if (r.cards < FULL_PAGE || !r.regional || !r.fresh) break;
+      if (page === PAGINAS_SEGURANCA)
+        console.warn(`[sympla] ${slug} parou na trava de páginas`);
     }
     return total;
   });

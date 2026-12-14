@@ -202,3 +202,51 @@ export const endereco = (raw?: string | null): string | null => {
   const t = limpa(raw ?? "");
   return t.length >= 6 && LOGRADOURO.test(t) ? t : null;
 };
+
+/**
+ * Trava de segurança da paginação, não um limite de produto: nenhuma fonte
+ * chega perto disto (Sympla Ribeirão tem 4 páginas, Mega Bilheteria 3). Só
+ * existe para um site que devolve "próxima página" para sempre não prender
+ * a rodada inteira. Bater nela vira aviso no log.
+ */
+export const PAGINAS_SEGURANCA = 50;
+
+export interface Pagina<T> {
+  itens: T[];
+  /** A fonte disse que acabou (last_page, página incompleta, só evento de fora). */
+  fim?: boolean;
+}
+
+/**
+ * Lê todas as páginas de uma listagem, da 1 em diante, até a fonte acabar:
+ * página vazia, `fim` marcado, ou página que só repete itens já vistos (o
+ * site ignorou o parâmetro de página e devolveu a mesma lista). Erro numa
+ * página fica com o que já veio das anteriores.
+ */
+export async function todasAsPaginas<T>(
+  fonte: string,
+  buscar: (pagina: number) => Promise<Pagina<T>>,
+  chave: (item: T) => string,
+): Promise<T[]> {
+  const todos: T[] = [];
+  const vistos = new Set<string>();
+  for (let pagina = 1; pagina <= PAGINAS_SEGURANCA; pagina++) {
+    let p: Pagina<T>;
+    try {
+      p = await buscar(pagina);
+    } catch (err) {
+      if (pagina === 1) throw err;
+      console.warn(`[${fonte}] página ${pagina} falhou: ${err}`);
+      break;
+    }
+    const novos = p.itens.filter((it) => !vistos.has(chave(it)));
+    for (const it of novos) vistos.add(chave(it));
+    todos.push(...novos);
+    if (!novos.length || p.fim) break;
+    if (pagina === PAGINAS_SEGURANCA)
+      console.warn(
+        `[${fonte}] parou na trava de ${PAGINAS_SEGURANCA} páginas; pode haver mais`,
+      );
+  }
+  return todos;
+}

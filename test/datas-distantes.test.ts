@@ -73,14 +73,26 @@ test("Sympla para quando a página só traz evento de fora da região", async ()
   expect(franca).toHaveLength(2);
 });
 
-test("cidade vizinha só lê a primeira página", async () => {
+test("cidade vizinha também segue as páginas enquanto tiver evento dela", async () => {
+  const calls = stubFetch(async (url) => {
+    if (!url.includes("batatais-sp")) return listing([]);
+    const p = Number(new URL(url).searchParams.get("page") ?? "1");
+    return p === 1
+      ? listing(page("bat1", "Batatais"))
+      : listing(page(`bat${p}`, "Batatais", 3));
+  });
+  await syncSympla(TODAY);
+  // Página 2 veio incompleta: é a última.
+  expect(calls.filter((u) => u.includes("batatais-sp"))).toHaveLength(2);
+});
+
+test("Sympla para se o site ignorar ?page e repetir a mesma lista", async () => {
+  const mesma = page("rep", "Franca");
   const calls = stubFetch(async (url) =>
-    url.includes("batatais-sp")
-      ? listing(page("bat", "Batatais"))
-      : listing([]),
+    url.includes("franca-sp") ? listing(mesma) : listing([]),
   );
   await syncSympla(TODAY);
-  expect(calls.filter((u) => u.includes("batatais-sp"))).toHaveLength(1);
+  expect(calls.filter((u) => u.includes("/eventos/franca-sp"))).toHaveLength(2);
 });
 
 // ── Telegram: /dia para qualquer data ──

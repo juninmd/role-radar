@@ -1,4 +1,5 @@
 import { upsertEvent } from "../db.ts";
+import { todasAsPaginas } from "./comum.ts";
 import { MAX_SOURCE_BODY, readCapped } from "./public-url.ts";
 
 // group_id de cada unidade SESC (via /wp/v1/unidades-atividades).
@@ -7,6 +8,7 @@ const UNITS = [
   { id: 35, city: "Ribeirão Preto" },
 ];
 
+const POR_PAGINA = 40;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 
 interface Atividade {
@@ -25,15 +27,29 @@ export async function syncSesc(today: string): Promise<number> {
   let stored = 0;
   for (const unit of UNITS) {
     try {
-      const res = await fetch(
-        `https://www.sescsp.org.br/wp-json/wp/v1/atividades/filter?local=${unit.id}&per_page=40`,
-        { headers: { "user-agent": UA }, signal: AbortSignal.timeout(15000) },
+      // Todas as páginas da unidade: só a primeira (40) deixava de fora o
+      // que está mais longe no calendário. Página incompleta é a última; se a
+      // API ignorar `page`, a repetida encerra a leitura.
+      const atividades = await todasAsPaginas<Atividade>(
+        `sesc ${unit.city}`,
+        async (page) => {
+          const res = await fetch(
+            `https://www.sescsp.org.br/wp-json/wp/v1/atividades/filter?local=${unit.id}&per_page=${POR_PAGINA}&page=${page}`,
+            {
+              headers: { "user-agent": UA },
+              signal: AbortSignal.timeout(15000),
+            },
+          );
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = JSON.parse(await readCapped(res, MAX_SOURCE_BODY)) as {
+            atividade?: Atividade[];
+          } | null;
+          const itens = data?.atividade ?? [];
+          return { itens, fim: itens.length < POR_PAGINA };
+        },
+        (a) => `${a?.link ?? ""}|${a?.titulo ?? ""}|${a?.dataProxSessao ?? ""}`,
       );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = JSON.parse(await readCapped(res, MAX_SOURCE_BODY)) as {
-        atividade?: Atividade[];
-      };
-      for (const a of data.atividade ?? []) {
+      for (const a of atividades) {
         // "" conta como ausente: a API manda vazio quando não há próxima sessão.
         const raw = a.dataProxSessao || a.dataPrimeiraSessao;
         const date = raw?.slice(0, 10);

@@ -1,5 +1,6 @@
 import { inRegion } from "../config/region.ts";
 import { upsertEvent } from "../db.ts";
+import { todasAsPaginas } from "./comum.ts";
 import { MAX_SOURCE_BODY, readCapped } from "./public-url.ts";
 
 // A Mega Bilheteria vende para o Teatro Municipal e casas da região. A API
@@ -9,7 +10,6 @@ import { MAX_SOURCE_BODY, readCapped } from "./public-url.ts";
 const API = "https://web.megabilheteria.com/api/public/v2/events";
 const SITE = "https://megabilheteria.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-const MAX_PAGES = 10;
 
 interface MegaEvent {
   code?: number;
@@ -31,18 +31,23 @@ interface Page {
 export async function syncMegabilheteria(today: string): Promise<number> {
   let stored = 0;
   try {
-    const all: MegaEvent[] = [];
-    let last = 1;
-    for (let page = 1; page <= Math.min(last, MAX_PAGES); page++) {
-      const res = await fetch(`${API}?size=100&page=${page}`, {
-        headers: { "user-agent": UA, accept: "application/json" },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = JSON.parse(await readCapped(res, MAX_SOURCE_BODY)) as Page;
-      all.push(...(json.data ?? []));
-      last = json.last_page ?? 1;
-    }
+    // Todas as páginas que a API anunciar em last_page (eram no máximo 10).
+    const all = await todasAsPaginas<MegaEvent>(
+      "megabilheteria",
+      async (page) => {
+        const res = await fetch(`${API}?size=100&page=${page}`, {
+          headers: { "user-agent": UA, accept: "application/json" },
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = JSON.parse(await readCapped(res, MAX_SOURCE_BODY)) as Page;
+        return {
+          itens: json.data ?? [],
+          fim: page >= (json.last_page ?? 1),
+        };
+      },
+      (ev) => String(ev?.code ?? `${ev?.name}|${ev?.date}`),
+    );
 
     for (const ev of all) {
       if (!ev?.name || !ev.date || !inRegion(ev.city)) continue;

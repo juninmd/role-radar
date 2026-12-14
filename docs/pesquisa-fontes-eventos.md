@@ -8,7 +8,7 @@ Este documento cataloga de forma exaustiva todas as fontes de eventos pesquisada
 
 | Plataforma / Fonte | Endpoint / Método | Tipo de Cobertura | Detalhes Técnicos e Particularidades |
 |---|---|---|---|
-| **Sympla** | `https://www.sympla.com.br/eventos/{cidade-slug}` | Franca, Ribeirão Preto, Batatais, etc. | Extrai dados do payload React Server Component (RSC). Cidades menores têm todos os eventos na pág 1; Ribeirão usa até 2 páginas. |
+| **Sympla** | `https://www.sympla.com.br/eventos/{cidade-slug}` | Franca, Ribeirão Preto, Batatais, etc. | Extrai dados do payload React Server Component (RSC). Lê todas as páginas de cada cidade até a primeira sem evento da região (em 12/2026, Ribeirão tinha 4 páginas e o réveillon estava da 3ª em diante). |
 | **Q2 Ingressos** | `https://cdn.q2ingressos.com.br/assets/api/nextEvents.json` | Franca (sede da empresa), Batatais, RP | Catálogo JSON leve e oficial servido via CDN. Traz Villa Eventos, Agrobar, Morada du Capiau, congressos e shows regionais. Link: `/events/{Slug}`. |
 | **Guichê Web** | `POST https://www.guicheweb.com.br/webservices/api/api.php` | Sertãozinho, Ribeirão Preto, Franca | Requisição multipart com `a=carregar_home&pesquisa={cidade}`. Cobre tardezinhas, festivais cervejeiros, Oktoberfest e shows sertanejos. |
 | **Zig.tickets** | `https://zig.tickets/` (`__NEXT_DATA__`) | Ribeirão Preto, Franca, Altinópolis | Next.js SSR. Objeto `props.pageProps.events.events` expõe catálogo nacional com filtragem regional instantânea. Pubs, Art House, Old Barn, baladas. Link: `/eventos/{slug}`. |
