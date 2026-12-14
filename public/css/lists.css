@@ -395,3 +395,27 @@
     grid-auto-columns: 78%;
   }
 }
+
+/* Status lido da página do evento (esgotado, últimos, cancelado, adiado). */
+.badge.sold {
+  background: #4a4f70;
+  color: #fff;
+}
+.badge.last {
+  background: #ffc35c;
+  color: #2b1a00;
+}
+.badge.canc {
+  background: #2b2f4d;
+  color: #ffc2cf;
+  box-shadow: inset 0 0 0 1px var(--hot);
+}
+/* Esgotado e cancelado: ainda aparecem, mas não competem com o que dá para ir. */
+.card.off .card-img,
+.card.off .card-body {
+  opacity: 0.6;
+}
+.card.off .card-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}

@@ -3,6 +3,7 @@ import {
   CATS,
   distanceKm,
   eventUrl,
+  fmtAge,
   fmtKm,
   fmtPrice,
   fmtWeather,
@@ -12,6 +13,7 @@ import {
   link,
   RAIN_ALERT,
   relDays,
+  STATUS,
   safeUrl,
   toast,
 } from "./util.js";
@@ -21,6 +23,10 @@ let current = null;
 
 const mapsDir = (it) =>
   it.mapsUrl ||
+  // Rua e número levam ao lugar; o pino pode ser só o centro geocodificado.
+  (it.address
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([it.address, it.city].filter(Boolean).join(", "))}`
+    : null) ||
   (it.venue || it.pin
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(it.pin && !it.pin.approx ? `${it.pin.lat},${it.pin.lng}` : `${it.venue ?? ""}, ${it.city ?? ""}, SP`)}`
     : null);
@@ -34,15 +40,23 @@ export function reminderUrl(it, bot = state.catalog?.botUsername) {
 }
 
 export function calendarUrl(it) {
-  if (!it.date) return null;
+  // Cancelado não vai para a agenda (o Telegram já esconde o botão).
+  if (!it.date || it.status === "cancelado") return null;
   const d = it.date.replaceAll("-", "");
   let dates = `${d}/${d}`;
   if (it.time) {
     const [hh, mm] = it.time.split(":").map(Number);
     const start = `${d}T${String(hh).padStart(2, "0")}${String(mm).padStart(2, "0")}00`;
     // Depois das 23h o fim cai no último minuto do dia, não volta a ser igual ao início.
-    const endH = Math.min(hh + 3, 23);
-    const endM = hh + 3 > 23 ? 59 : mm;
+    let endH = Math.min(hh + 3, 23);
+    let endM = hh + 3 > 23 ? 59 : mm;
+    // Término informado pela página, no mesmo dia, vale mais que o chute de 3h.
+    if (
+      !it.endDate &&
+      /^\d{2}:\d{2}$/.test(it.endTime ?? "") &&
+      it.endTime > it.time
+    )
+      [endH, endM] = it.endTime.split(":").map(Number);
     const end = `${d}T${String(endH).padStart(2, "0")}${String(endM).padStart(2, "0")}00`;
     dates = `${start}/${end}`;
   } else if (it.endDate && it.endDate > it.date) {
@@ -109,9 +123,16 @@ export function openDetail(it, { keepFocus = false } = {}) {
   const cat = CATS[it.category] ?? CATS.outros;
   const img = safeUrl(it.image);
   const fav = state.favs.has(it.id);
+  // Término só em evento de um dia: em festival, "até 05:00" seria de qual dia?
+  const ate =
+    it.time && it.endTime && !it.endDate && it.endTime !== "00:00"
+      ? ` até ${it.endTime}`
+      : "";
   const when = it.date
-    ? `${humanDay(it.date, state.catalog.today)}${it.endDate ? ` até ${humanDay(it.endDate, state.catalog.today)}` : ""}${it.time ? ` às ${it.time}` : ""} (${relDays(it.date, state.catalog.today)})`
+    ? `${humanDay(it.date, state.catalog.today)}${it.endDate ? ` até ${humanDay(it.endDate, state.catalog.today)}` : ""}${it.time ? ` às ${it.time}${ate}` : ""} (${relDays(it.date, state.catalog.today)})`
     : "Sempre aberto — é só chegar";
+  const st = STATUS[it.status];
+  const idade = fmtAge(it.ageRating);
 
   const close = h(
     "button",
@@ -174,6 +195,9 @@ export function openDetail(it, { keepFocus = false } = {}) {
         ),
         it.daily ? h("span", { class: "pill hot" }, "✨ dica do dia") : null,
       ),
+      st
+        ? h("p", { class: `status-note ${st.cls}`, role: "note" }, st.note)
+        : null,
       h("h2", { id: "drawer-title" }, it.title),
       h(
         "dl",
@@ -186,6 +210,10 @@ export function openDetail(it, { keepFocus = false } = {}) {
               h("dd", {}, [it.venue, it.city].filter(Boolean).join(" · ")),
             ]
           : null,
+        it.address
+          ? [h("dt", {}, "🗺️ Endereço"), h("dd", {}, it.address)]
+          : null,
+        idade ? [h("dt", {}, "🪪 Idade"), h("dd", {}, idade)] : null,
         it.km !== null
           ? [
               h("dt", {}, "🧭 Distância"),
@@ -226,7 +254,9 @@ export function openDetail(it, { keepFocus = false } = {}) {
         link(it.trailer, "▶️ Trailer"),
         link(mapsDir(it), "🚗 Como chegar"),
         link(calendarUrl(it), "🗓️ Pôr na agenda"),
-        link(reminderUrl(it), "🔔 Lembrar no Telegram"),
+        it.status === "cancelado"
+          ? null
+          : link(reminderUrl(it), "🔔 Lembrar no Telegram"),
         h(
           "button",
           {
@@ -254,6 +284,35 @@ export function openDetail(it, { keepFocus = false } = {}) {
   setPageInert(true);
   requestAnimationFrame(() => drawer.classList.add("open"));
   (keepFocus ? drawer.querySelector("[data-fav]") : close).focus();
+}
+
+/**
+ * Abre o mesmo painel lateral com outro conteúdo (a lista da galera). O
+ * conteúdo precisa de um título com id "drawer-title".
+ */
+export function openSheet(children) {
+  const drawer = document.getElementById("drawer");
+  const backdrop = document.getElementById("backdrop");
+  if (!current) lastFocus = document.activeElement;
+  current = { id: null };
+  const close = h(
+    "button",
+    {
+      type: "button",
+      class: "icon-btn close",
+      "aria-label": "Fechar",
+      onclick: closeDetail,
+    },
+    "✕",
+  );
+  drawer.replaceChildren(
+    h("div", { class: "drawer-body sheet" }, close, children),
+  );
+  drawer.hidden = false;
+  backdrop.hidden = false;
+  setPageInert(true);
+  requestAnimationFrame(() => drawer.classList.add("open"));
+  return drawer;
 }
 
 function nearBlock(it) {
@@ -302,7 +361,10 @@ export function closeDetail() {
   setPageInert(false);
   // Link próprio (/e/<id>) volta para a raiz ao fechar: o filtro compartilhado
   // depois não pode reabrir este rolê.
-  if (location.pathname.startsWith("/e/"))
+  if (
+    location.pathname.startsWith("/e/") ||
+    location.pathname.startsWith("/l/")
+  )
     history.replaceState(null, "", `/${location.hash}`);
   const id = current?.id;
   current = null;

@@ -115,6 +115,7 @@ test("detalhe da Q2 traz horário, faixa de preço, esgotado e vídeo", () => {
     time: "20:00",
     price: "R$ 60 a R$ 120",
     status: "esgotado",
+    statusLido: true,
     trailer: "https://www.youtube.com/watch?v=MTpKC6Jz0Uc",
   });
   // Estoque não informado não é "esgotado"; cortesia (0) não é preço.
@@ -123,6 +124,7 @@ test("detalhe da Q2 traz horário, faixa de preço, esgotado e vídeo", () => {
   ).toMatchObject({
     price: null,
     status: null,
+    statusLido: false,
   });
   expect(parseQ2Detail({})).toMatchObject({
     price: null,

@@ -208,6 +208,9 @@ export function renderFilters(root, visibleCount) {
         f.onlyNew,
         () => setFilters({ onlyNew: !f.onlyNew }),
       ),
+      chip("sale", "🎟️ só o que está à venda", f.onlySale, () =>
+        setFilters({ onlySale: !f.onlySale }),
+      ),
     ),
   );
 }

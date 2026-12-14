@@ -204,3 +204,37 @@ export const eventUrl = (it) =>
   it.kind === "evento" && /^[a-f0-9]{8,64}$/i.test(it.id)
     ? `${location.origin}/e/${it.id}`
     : `${location.origin}/#${new URLSearchParams({ item: it.id })}`;
+
+/** Selo e frase de cada status que a página do evento informa. */
+export const STATUS = {
+  esgotado: {
+    badge: "ESGOTADO",
+    cls: "sold",
+    note: "🚫 Esgotado no site de venda.",
+  },
+  ultimos: {
+    badge: "🔥 ÚLTIMOS INGRESSOS",
+    cls: "last",
+    note: "🔥 Últimos ingressos no site de venda.",
+  },
+  cancelado: {
+    badge: "CANCELADO",
+    cls: "canc",
+    note: "❌ Cancelado pelo organizador. Confira o reembolso no site de venda.",
+  },
+  adiado: {
+    badge: "ADIADO",
+    cls: "last",
+    note: "⏸️ Adiado. Confira a nova data no site de venda.",
+  },
+};
+
+/** "16+" → "16 anos"; "Livre" → "Livre para todas as idades". */
+export const fmtAge = (age) =>
+  !age
+    ? null
+    : age === "Livre"
+      ? "Livre para todas as idades"
+      : /^\d+\+?$/.test(age)
+        ? `${age.replace("+", "")} anos`
+        : age;

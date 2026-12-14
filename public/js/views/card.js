@@ -7,6 +7,7 @@ import {
   h,
   humanDay,
   RAIN_ALERT,
+  STATUS,
   safeUrl,
 } from "../util.js";
 
@@ -15,10 +16,12 @@ export function card(it, { compact = false, onPick = null } = {}) {
   const img = safeUrl(it.image);
   const fav = state.favs.has(it.id);
   const today = state.catalog.today;
+  const st = STATUS[it.status];
+  const off = it.status === "esgotado" || it.status === "cancelado";
   return h(
     "article",
     {
-      class: `card glass${compact ? " compact" : ""}`,
+      class: `card glass${compact ? " compact" : ""}${off ? " off" : ""}`,
       style: { "--cat": cat.color },
     },
     h(
@@ -31,6 +34,7 @@ export function card(it, { compact = false, onPick = null } = {}) {
         onclick: () => (onPick ? onPick(it) : openDetail(it)),
         // O rótulo substitui o conteúdo: sem data, cidade e preço, quem usa leitor de tela não os ouve.
         "aria-label": `${onPick ? "Escolher" : "Detalhes de"} ${it.title}, ${[
+          st?.badge.replace(/^\S+ /, "").toLowerCase(),
           it.isNew && "novo no radar",
           it.date ? humanDay(it.date, today) : "sempre aberto",
           it.time,
@@ -62,6 +66,7 @@ export function card(it, { compact = false, onPick = null } = {}) {
         h(
           "div",
           { class: "badges" },
+          st ? h("span", { class: `badge ${st.cls}` }, st.badge) : null,
           it.daysAhead === 0 ? h("span", { class: "badge hot" }, "HOJE") : null,
           it.isNew ? h("span", { class: "badge new" }, "NOVO") : null,
           it.priceMin === 0

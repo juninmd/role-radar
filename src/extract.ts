@@ -6,6 +6,7 @@ import {
   MAX_ITEM_ATTEMPTS,
   markAttempt,
   markDigested,
+  markRescued,
   pendingCount,
   pendingItems,
   retireExhaustedItems,
@@ -33,6 +34,15 @@ Regras:
 - Eventos que já TERMINARAM em relação à data de hoje → NÃO inclua (festival em andamento vale).
 - NUNCA invente eventos: cada evento precisa vir de um item da lista e "item" deve ser o número dele.
 - Se não houver nenhum evento válido, responda [].`;
+
+const RENAME_PROMPT = `Cada linha abaixo é uma manchete de notícia que fala de um evento, com um trecho da matéria.
+Devolva o NOME do evento como estaria no cartaz: curto (até 8 palavras), sem verbo de notícia ("anuncia", "terá", "acontece"), sem data e sem cidade.
+Se a manchete não fala de um evento com nome, devolva null.
+
+Responda APENAS com um array JSON: [{"n": <número da linha>, "title": "nome" ou null}]`;
+
+/** Até onde o nome do cartaz pode ir na segunda chance. */
+const MAX_PALAVRAS_CARTAZ = 8;
 
 export interface Extracted {
   title: string;
@@ -189,6 +199,52 @@ interface BatchResult {
   reasons: Map<string, SkipReason>;
   /** Títulos recusados por motivo, para o log de produção. */
   rejected: Map<SkipReason | "item_inexistente", string[]>;
+  /** Itens que viraram evento na segunda chance (título de manchete renomeado). */
+  rescued: string[];
+}
+
+/**
+ * Segunda chance para o evento que a IA devolveu com a manchete como nome:
+ * uma chamada curta pede só o nome do cartaz. Devolve, por índice da lista,
+ * o título aprovado. Falha da IA não derruba o lote: o item fica como manchete.
+ */
+export async function renameHeadlines(
+  list: { headline: string; text: string }[],
+): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (!list.length) return out;
+  let raw: string;
+  try {
+    raw = await chat(
+      RENAME_PROMPT,
+      list
+        .map(
+          (x, i) =>
+            `${i + 1}. ${x.headline}${x.text ? `\n   trecho: ${x.text.slice(0, 400)}` : ""}`,
+        )
+        .join("\n\n"),
+    );
+  } catch (err) {
+    console.warn(`[extract] segunda chance falhou (${err})`);
+    return out;
+  }
+  let rows: unknown;
+  try {
+    const text = raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1);
+    rows = JSON.parse(text);
+  } catch {
+    return out;
+  }
+  if (!Array.isArray(rows)) return out;
+  for (const r of rows as { n?: unknown; title?: unknown }[]) {
+    const n = Number(r?.n);
+    const t = typeof r?.title === "string" ? r.title.trim() : "";
+    if (!Number.isInteger(n) || n < 1 || n > list.length || !t) continue;
+    if (t.split(/\s+/).length > MAX_PALAVRAS_CARTAZ || pareceNoticia(t))
+      continue;
+    out.set(n - 1, t);
+  }
+  return out;
 }
 
 const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
@@ -243,6 +299,30 @@ async function runBatch(
     batch.map((it) => [it.id, "ia_sem_evento"]),
   );
   const virouEvento = new Set<string>();
+  const manchetes: { ev: Extracted; src: Item; end: string | null }[] = [];
+  const grava = (
+    ev: Extracted,
+    title: string,
+    src: Item,
+    end: string | null,
+  ) => {
+    upsertEvent({
+      title,
+      date: ev.date,
+      end_date: end,
+      // Só HH:MM: o horário vai para o Markdown do Telegram, que a IA não controla.
+      time: /^\d{2}:\d{2}$/.test(ev.time ?? "") ? ev.time : null,
+      // A IA às vezes manda número (ex.: price: 0): só texto entra, senão semVazio() lança.
+      venue: typeof ev.venue === "string" ? ev.venue : null,
+      city: typeof ev.city === "string" ? ev.city : null,
+      price: typeof ev.price === "string" ? ev.price : null,
+      link: src.link,
+      image: src.image,
+    });
+    virouEvento.add(src.id);
+    reasons.delete(src.id);
+    stored++;
+  };
   const recusa = (ev: Extracted, motivo: SkipReason) => {
     push(rejected, motivo, ev.title.trim());
     const src = batch[ev.item - 1];
@@ -266,34 +346,35 @@ async function runBatch(
       recusa(ev, "ja_passou");
       continue;
     }
-    if (pareceNoticia(ev.title)) {
-      recusa(ev, "manchete");
-      continue;
-    }
     // Anti-alucinação: todo evento precisa apontar p/ um item real do lote.
     const src = batch[ev.item - 1];
+    if (pareceNoticia(ev.title)) {
+      recusa(ev, "manchete");
+      if (src) manchetes.push({ ev, src, end });
+      continue;
+    }
     if (!src) {
       push(rejected, "item_inexistente", ev.title.trim());
       continue;
     }
-    upsertEvent({
-      title: ev.title.trim(),
-      date: ev.date,
-      end_date: end,
-      // Só HH:MM: o horário vai para o Markdown do Telegram, que a IA não controla.
-      time: /^\d{2}:\d{2}$/.test(ev.time ?? "") ? ev.time : null,
-      // A IA às vezes manda número (ex.: price: 0): só texto entra, senão semVazio() lança.
-      venue: typeof ev.venue === "string" ? ev.venue : null,
-      city: typeof ev.city === "string" ? ev.city : null,
-      price: typeof ev.price === "string" ? ev.price : null,
-      link: src.link,
-      image: src.image,
-    });
-    virouEvento.add(src.id);
-    reasons.delete(src.id);
-    stored++;
+    grava(ev, ev.title.trim(), src, end);
   }
-  return { stored, reasons, rejected };
+  // Segunda chance: data e local valem, só o nome veio como manchete.
+  const pendentes = manchetes.filter((m) => !virouEvento.has(m.src.id));
+  const nomes = await renameHeadlines(
+    pendentes.map((m) => ({
+      headline: m.ev.title.trim(),
+      text: m.src.body ?? m.src.summary ?? "",
+    })),
+  );
+  const rescued: string[] = [];
+  for (const [i, title] of nomes) {
+    const { ev, src, end } = pendentes[i];
+    if (virouEvento.has(src.id)) continue;
+    grava(ev, title, src, end);
+    rescued.push(src.id);
+  }
+  return { stored, reasons, rejected, rescued };
 }
 
 // Amostra de títulos por motivo no log: o bastante para achar um rolê perdido
@@ -376,9 +457,11 @@ export async function extractEvents(today: string): Promise<number> {
   let stored = 0;
   const rejected: BatchResult["rejected"] = new Map();
   const done = batches.filter((_, i) => results[i] !== null).flat();
+  const rescued: string[] = [];
   for (const r of results) {
     if (!r) continue;
     stored += r.stored;
+    rescued.push(...r.rescued);
     for (const [id, why] of r.reasons) reason.set(id, why);
     for (const [why, titles] of r.rejected)
       for (const t of titles) push(rejected, why, t);
@@ -388,6 +471,11 @@ export async function extractEvents(today: string): Promise<number> {
     [...done, ...skipped].map((it) => it.id),
     (id) => reason.get(id) ?? null,
   );
+  markRescued(rescued);
+  if (rescued.length)
+    console.log(
+      `[extract] ${rescued.length} item(ns) recuperado(s) na segunda chance (manchete renomeada)`,
+    );
   // Um resumo por rodada, sempre (não só com DEBUG_EXTRACT): quanto saiu da
   // fila e por quê. O motivo de cada item fica em items.skip_reason.
   const motivos = tally(reason.values());

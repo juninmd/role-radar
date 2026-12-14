@@ -98,6 +98,7 @@ runMigrations([
   "ALTER TABLE events ADD COLUMN age_rating TEXT",
   "ALTER TABLE events ADD COLUMN address TEXT",
   "ALTER TABLE items ADD COLUMN skip_reason TEXT",
+  "ALTER TABLE items ADD COLUMN rescued INTEGER NOT NULL DEFAULT 0",
 ]);
 
 // Item cuja resposta da IA não parseia de novo e de novo sai da fila; uma
@@ -415,10 +416,26 @@ export function mergeSeasonDuplicates(): number {
 
 mergeSeasonDuplicates();
 
+/** Mudança de status que vale aviso para quem pediu lembrete. */
+export const AVISA_STATUS = ["esgotado", "ultimos", "cancelado", "adiado"];
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS status_changes (
+    event_id TEXT NOT NULL,
+    status   TEXT NOT NULL,
+    at       TEXT NOT NULL,
+    PRIMARY KEY (event_id, status)
+  );
+`);
+
 /**
  * Completa o evento com o que a página de detalhe trouxe. Preço, horário e
  * descrição só preenchem o que está vazio (o catálogo da fonte manda); o
  * status sempre vale, porque é o que muda: o show esgota, o evento é adiado.
+ *
+ * `statusLido`: a página foi lida e disse o status (null = à venda). Só então
+ * um null apaga o esgotado; sem isso, detalhe que não informou não mexe.
+ * Status novo que vale aviso vai para `status_changes` (lembretes no bot).
  */
 export function enrichEvent(
   id: string,
@@ -427,17 +444,24 @@ export function enrichEvent(
     time?: string | null;
     description?: string | null;
     status?: string | null;
+    statusLido?: boolean;
     end_time?: string | null;
     age_rating?: string | null;
     address?: string | null;
   },
 ): void {
+  const antes = db
+    .query<{ status: string | null }, [string]>(
+      "SELECT status FROM events WHERE id = ?",
+    )
+    .get(id);
+  const novo = semVazio(extra.status);
   db.prepare(
     `UPDATE events SET
        price = COALESCE(price, ?2),
        time = COALESCE(time, ?3),
        description = COALESCE(description, ?4),
-       status = COALESCE(?5, status),
+       status = CASE WHEN ?9 THEN ?5 ELSE COALESCE(?5, status) END,
        end_time = COALESCE(end_time, ?6),
        age_rating = COALESCE(age_rating, ?7),
        address = COALESCE(address, ?8)
@@ -447,11 +471,48 @@ export function enrichEvent(
     semVazio(extra.price),
     horaValida(extra.time),
     semVazio(extra.description),
-    semVazio(extra.status),
+    novo,
     horaValida(extra.end_time),
     semVazio(extra.age_rating),
     semVazio(extra.address),
+    extra.statusLido ? 1 : 0,
   );
+  if (antes && novo && novo !== antes.status && AVISA_STATUS.includes(novo))
+    db.prepare(
+      "INSERT OR REPLACE INTO status_changes (event_id, status, at) VALUES (?, ?, ?)",
+    ).run(id, novo, new Date().toISOString());
+}
+
+/** Mudanças de status ainda não avisadas, com o evento já atualizado. */
+export function pendingStatusChanges(): {
+  status: string;
+  at: string;
+  event: Event;
+}[] {
+  return db
+    .query<Event & { change: string; change_at: string }, []>(
+      `SELECT c.status AS change, c.at AS change_at, e.* FROM status_changes c
+       JOIN events e ON e.id = c.event_id ORDER BY c.at`,
+    )
+    .all()
+    .map(({ change, change_at, ...event }) => ({
+      status: change,
+      at: change_at,
+      event: event as Event,
+    }));
+}
+
+export function clearStatusChange(eventId: string, status: string): void {
+  db.prepare(
+    "DELETE FROM status_changes WHERE event_id = ? AND status = ?",
+  ).run(eventId, status);
+}
+
+/** Mudança de evento que saiu do banco, ou velha demais, não vira aviso. */
+export function pruneStatusChanges(beforeIso: string): void {
+  db.prepare(
+    "DELETE FROM status_changes WHERE at < ? OR event_id NOT IN (SELECT id FROM events)",
+  ).run(beforeIso);
 }
 
 export function eventsOn(date: string): Event[] {
@@ -683,6 +744,14 @@ export function markDigested(
   tx(ids);
 }
 
+/** Item que só virou evento na segunda chance (manchete renomeada). */
+export function markRescued(ids: string[]): void {
+  const stmt = db.prepare("UPDATE items SET rescued = 1 WHERE id = ?");
+  db.transaction((list: string[]) => {
+    for (const id of list) stmt.run(id);
+  })(ids);
+}
+
 /**
  * Item que esgotou as tentativas da IA ficava com digested = 0 para sempre:
  * fora da fila, mas também fora da poda. Agora sai com motivo próprio.
@@ -790,15 +859,39 @@ export function remindersFor(chatId: string): Event[] {
     .all(chatId);
 }
 
-/** Pares (chat, evento) cujo evento começa em `date`. */
+/**
+ * Pares (chat, evento) cujo evento começa em `date`. Cancelado fica de fora:
+ * "É amanhã!" de um show que não vai acontecer manda a pessoa à toa.
+ */
 export function remindersOn(date: string): { chat_id: string; event: Event }[] {
   return db
     .query<Event & { chat_id: string }, [string]>(
       `SELECT r.chat_id AS chat_id, e.* FROM reminders r
-       JOIN events e ON e.id = r.event_id WHERE e.date = ?`,
+       JOIN events e ON e.id = r.event_id
+       WHERE e.date = ? AND COALESCE(e.status, '') <> 'cancelado'`,
     )
     .all(date)
     .map(({ chat_id, ...event }) => ({ chat_id, event: event as Event }));
+}
+
+/** Chats com lembrete de um evento. */
+export function reminderChats(eventId: string): string[] {
+  return db
+    .query<{ chat_id: string }, [string]>(
+      "SELECT chat_id FROM reminders WHERE event_id = ?",
+    )
+    .all(eventId)
+    .map((r) => r.chat_id);
+}
+
+/** Eventos de hoje em diante com algum lembrete: o status deles é rechecado. */
+export function remindedEvents(today: string): Event[] {
+  return db
+    .query<Event, [string]>(
+      `SELECT DISTINCT e.* FROM events e JOIN reminders r ON r.event_id = e.id
+       WHERE COALESCE(e.end_date, e.date) >= ? ORDER BY e.date`,
+    )
+    .all(today);
 }
 
 /** Lembrete de evento que já saiu do banco (passou) não serve mais. */

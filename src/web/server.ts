@@ -1,6 +1,15 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { env } from "../config/env.ts";
+import { getEvent } from "../db.ts";
+import {
+  createList,
+  getList,
+  isEventId,
+  isListCode,
+  type ListView,
+  vote,
+} from "../lists.ts";
 import { buildCatalog, type Catalog, type CatalogEvent } from "./catalog.ts";
 import { buildIcs } from "./ics.ts";
 import { buildStatus, renderStatus } from "./status.ts";
@@ -148,6 +157,75 @@ export function eventPage(
 }
 
 /**
+ * index.html com as metas og: de uma lista (/l/<código>): "3 rolês para sex
+ * 19/12 a dom 21/12", com os títulos na descrição e a capa do primeiro.
+ */
+export function listPage(
+  html: string,
+  list: ListView,
+  events: CatalogEvent[],
+  origin: string,
+): string {
+  const porId = new Map(events.map((e) => [e.id, e]));
+  const evs = list.ids
+    .map((id) => porId.get(id))
+    .filter((e): e is CatalogEvent => !!e)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!evs.length) return html;
+  const dia = (e: CatalogEvent) => shortWhen({ date: e.date, time: null });
+  const first = evs[0];
+  const last = evs.at(-1) as CatalogEvent;
+  const quando =
+    first.date === last.date
+      ? `para ${dia(first)}`
+      : `de ${dia(first)} a ${dia(last)}`;
+  const title = `${evs.length} ${evs.length === 1 ? "rolê" : "rolês"} ${quando}`;
+  const desc = `${evs
+    .slice(0, 3)
+    .map((e) => e.title)
+    .join(
+      ", ",
+    )}${evs.length > 3 ? ` e mais ${evs.length - 3}` : ""}. Marque o que você topa no Rolê Radar.`;
+  const fake: CatalogEvent = {
+    ...first,
+    id: "",
+    title,
+    image: evs.find((e) => e.image)?.image ?? null,
+  };
+  return eventPage(html, fake, origin)
+    .replace(
+      /(<meta property="og:description" content=")[^"]*(")/,
+      (_, a: string, b: string) => `${a}${escAttr(desc)}${b}`,
+    )
+    .replace(
+      /(<meta name="description" content=")[^"]*(")/,
+      (_, a: string, b: string) => `${a}${escAttr(desc)}${b}`,
+    )
+    .replace(
+      /(<meta property="og:url" content=")[^"]*(")/,
+      (_, a: string, b: string) =>
+        `${a}${escAttr(`${origin}/l/${list.code}`)}${b}`,
+    )
+    .replace(
+      /<title>[^<]*<\/title>/,
+      () => `<title>${escAttr(title)} — Rolê Radar</title>`,
+    );
+}
+
+/** Corpo JSON pequeno de um POST, ou null se não for JSON ou passar do teto. */
+async function readJson(req: Request, max = 4096): Promise<unknown> {
+  const len = Number(req.headers.get("content-length") ?? 0);
+  if (len > max) return null;
+  const text = await req.text();
+  if (text.length > max) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Agenda recortada pela query: ?ids= (favoritos), ?cidade=, ?cat= e
  * ?preco=gratis|50|100 (+ semPreco=1 para manter os sem preço). Sem
  * parâmetro, devolve tudo.
@@ -274,9 +352,11 @@ export function createHandler(
       const snap = current();
       const params = new URL(req.url).searchParams;
       // Agenda inteira fica no cache; recorte é barato e montado na hora.
-      if (!params.size) snap.ics ??= buildIcs(snap.catalog.events);
+      // Cancelado não entra na agenda assinada: ele sumiria do calendário.
+      const vivos = snap.catalog.events.filter((e) => e.status !== "cancelado");
+      if (!params.size) snap.ics ??= buildIcs(vivos);
       const ics = params.size
-        ? buildIcs(filterIcsEvents(snap.catalog.events, params))
+        ? buildIcs(filterIcsEvents(vivos, params))
         : (snap.ics as string);
       return new Response(ics, {
         headers: {
@@ -318,6 +398,22 @@ export function createHandler(
       // Evento que já passou abre o app normal (status 200): o link não quebra.
       const body = new TextEncoder().encode(
         ev ? eventPage(html, ev, origin) : html,
+      );
+      return send(req, body, new Uint8Array(Bun.gzipSync(body)), {
+        ...SECURITY_HEADERS,
+        "content-type": "text/html;charset=utf-8",
+        "cache-control": "no-cache",
+      });
+    }
+    if (pathname.startsWith("/l/")) {
+      const index = files.get("/index.html");
+      if (!index) return new Response("não encontrado", { status: 404 });
+      const origin = publicOrigin(req);
+      const html = new TextDecoder().decode(page(index, origin).raw);
+      const list = getList(pathname.slice(3).replace(/\/$/, ""));
+      // Lista que expirou abre o app normal: o link não quebra.
+      const body = new TextEncoder().encode(
+        list ? listPage(html, list, current().catalog.events, origin) : html,
       );
       return send(req, body, new Uint8Array(Bun.gzipSync(body)), {
         ...SECURITY_HEADERS,
@@ -367,10 +463,82 @@ export function createHandler(
   };
 }
 
-export function serve(port: number, handler = createHandler()) {
+/**
+ * API das listas "mandar para a galera". Fica fora do createHandler porque
+ * lê corpo de POST (assíncrono); o resto do servidor responde na hora.
+ */
+export function createListApi() {
+  // Criação de lista por IP: um grupo cria poucas; um script, milhares.
+  const criadas = new Map<string, number[]>();
+  const podeCriar = (ip: string) => {
+    const agora = Date.now();
+    const recentes = (criadas.get(ip) ?? []).filter(
+      (t) => agora - t < 3_600_000,
+    );
+    if (recentes.length >= 30) return false;
+    recentes.push(agora);
+    if (criadas.size > 5000) criadas.clear();
+    criadas.set(ip, recentes);
+    return true;
+  };
+  const json = (body: unknown, status = 200) =>
+    Response.json(body, {
+      status,
+      headers: { ...SECURITY_HEADERS, "cache-control": "no-store" },
+    });
+
+  /** /api/listas (POST cria), /api/listas/<código> (GET) e …/voto (POST). */
+  return async (req: Request, ip = ""): Promise<Response> => {
+    const { pathname } = new URL(req.url);
+    // Formulário de outro site não pode votar nem criar lista por quem visita.
+    const ct = req.headers.get("content-type") ?? "";
+    if (req.method === "POST" && !ct.startsWith("application/json"))
+      return json({ erro: "envie JSON" }, 415);
+    if (pathname === "/api/listas") {
+      if (req.method !== "POST") return json({ erro: "use POST" }, 405);
+      if (!podeCriar(ip)) return json({ erro: "muitas listas" }, 429);
+      const body = (await readJson(req)) as { ids?: unknown } | null;
+      // Só rolê que existe no banco: id inventado não entra na lista.
+      const ids = Array.isArray(body?.ids)
+        ? body.ids.filter(
+            (id) => typeof id === "string" && isEventId(id) && !!getEvent(id),
+          )
+        : [];
+      const code = createList(ids);
+      return code ? json({ code }, 201) : json({ erro: "lista vazia" }, 400);
+    }
+    const m = /^\/api\/listas\/([^/]+)(\/voto)?$/.exec(pathname);
+    if (!m || !isListCode(m[1])) return json({ erro: "não encontrada" }, 404);
+    const code = m[1];
+    if (!m[2]) {
+      if (req.method !== "GET") return json({ erro: "use GET" }, 405);
+      const eu = new URL(req.url).searchParams.get("eu");
+      const list = getList(code, eu);
+      return list ? json(list) : json({ erro: "não encontrada" }, 404);
+    }
+    if (req.method !== "POST") return json({ erro: "use POST" }, 405);
+    const body = (await readJson(req)) as {
+      id?: unknown;
+      eu?: unknown;
+      topa?: unknown;
+    } | null;
+    const list = vote(code, body?.id, body?.eu, body?.topa === true);
+    return list ? json(list) : json({ erro: "voto inválido" }, 400);
+  };
+}
+
+export function serve(
+  port: number,
+  handler = createHandler(),
+  lists = createListApi(),
+) {
   const server = Bun.serve({
     port,
-    fetch: handler,
+    // Listas (POST com corpo) são assíncronas; o resto responde na hora.
+    fetch: (req, srv) =>
+      new URL(req.url).pathname.startsWith("/api/listas")
+        ? lists(req, srv.requestIP(req)?.address ?? "")
+        : handler(req),
     // Sem isto o modo dev do Bun responde 500 com mensagem, caminhos e código.
     development: false,
     error(err) {

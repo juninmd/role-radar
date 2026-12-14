@@ -36,7 +36,31 @@ export interface CatalogEvent {
   createdAt: string;
   /** Previsão do dia na cidade do rolê (Open-Meteo, gravada no digest). */
   weather: Previsao | null;
+  /** "esgotado", "ultimos", "cancelado", "adiado"; null = à venda ou sem informação. */
+  status: EventStatus | null;
+  /** Horário de término ("23:30"), quando a página do evento informa. */
+  endTime: string | null;
+  /** Classificação etária ("16 anos", "Livre"). */
+  ageRating: string | null;
+  /** Endereço do local, quando a página do evento informa. */
+  address: string | null;
 }
+
+export const EVENT_STATUSES = [
+  "esgotado",
+  "ultimos",
+  "cancelado",
+  "adiado",
+] as const;
+export type EventStatus = (typeof EVENT_STATUSES)[number];
+
+/** Status gravado que não é um dos conhecidos vira null: o front só conhece estes. */
+export const eventStatus = (
+  s: string | null | undefined,
+): EventStatus | null =>
+  (EVENT_STATUSES as readonly string[]).includes(s ?? "")
+    ? (s as EventStatus)
+    : null;
 
 /** Cidade → dia → previsão, como o digest grava no snapshot "clima". */
 export type WeatherMap = Record<string, Record<string, Previsao>>;
@@ -170,6 +194,10 @@ export function buildCatalog(today: string): Catalog {
       endDate: ev.end_date,
       createdAt: ev.created_at,
       weather: weatherFor(weather, ev.city, ev.date < today ? today : ev.date),
+      status: eventStatus(ev.status),
+      endTime: ev.end_time ?? null,
+      ageRating: ev.age_rating ?? null,
+      address: ev.address ?? null,
     }),
   );
   const spots = FRANCA_SPOTS.map(

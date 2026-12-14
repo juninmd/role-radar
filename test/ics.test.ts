@@ -21,6 +21,10 @@ const base: CatalogEvent = {
   endDate: null,
   createdAt: "2026-11-01T00:00:00.000Z",
   weather: null,
+  status: null,
+  endTime: null,
+  ageRating: null,
+  address: null,
 };
 const unfold = (s: string) => s.replace(/\r\n[ \t]/g, "");
 const events = (ics: string) =>

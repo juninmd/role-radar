@@ -36,7 +36,7 @@ bilheterias + agendas + RSS ──► SQLite (dedupe) ──► curadoria com IA
 
 ### 🔎 Explorar
 
-Abre com o bloco **Hoje** (ou **Hoje à noite**, a partir das 17h): os rolês do dia num carrossel, com o tempo em Franca. Embaixo, faixa de 14 dias com "calor" por dia, um botão 📅 para pular para qualquer data e um botão por mês com rolê (réveillon, carnaval, férias), e lista agrupada por data, em cards com foto ou em linhas compactas. Rolê com 60% ou mais de chance de chuva ganha o selo ☔.
+Abre com o bloco **Hoje** (ou **Hoje à noite**, a partir das 17h): os rolês do dia num carrossel, com o tempo em Franca. Embaixo, faixa de 14 dias com "calor" por dia, um botão 📅 para pular para qualquer data e um botão por mês com rolê (réveillon, carnaval, férias), e lista agrupada por data, em cards com foto ou em linhas compactas. Rolê com 60% ou mais de chance de chuva ganha o selo ☔. Quando a página do evento informa, o card mostra **ESGOTADO**, **CANCELADO**, **ADIADO** ou **🔥 ÚLTIMOS INGRESSOS**; esgotado e cancelado descem para o fim do dia (cancelado sai do bloco Hoje) e o filtro **🎟️ só o que está à venda** esconde os dois.
 
 ![Aba Explorar](docs/screenshots/explorar.webp)
 
@@ -60,9 +60,11 @@ Dois modos: **Sorteio** (quiz de com quem, vibe, quando, orçamento e distância
 
 **Também tem:** busca e filtros (tipo, quando, período, vibe, cidade, preço, distância, favoritos, só novidades), tudo no hash da URL para compartilhar o link já filtrado; selo **NOVO** no que entrou nas últimas 24h; favoritos no `localStorage`; "Perto de mim"; tema claro e escuro (segue o sistema, com botão para trocar); instalável como app (PWA), abrindo a última lista sem internet; prévia com imagem ao compartilhar o link; e agenda `.ics` para baixar ou assinar, recortada pelo filtro atual.
 
-No detalhe de um evento aparecem a previsão do tempo do dia (Open-Meteo, gravada pelo digest) e, quando o local tem endereço, os bares, restaurantes e cafés dos lugares fixos a até 1,5 km (**Antes do rolê, perto dali**). Com uma busca, cidade ou vibe escolhida, o botão **🔔 Me avisa quando tiver** abre o bot com o alerta pronto.
+No detalhe de um evento aparecem o horário de término, o endereço e a classificação etária (quando a bilheteria informa), a previsão do tempo do dia (Open-Meteo, gravada pelo digest) e, quando o local tem endereço, os bares, restaurantes e cafés dos lugares fixos a até 1,5 km (**Antes do rolê, perto dali**). Com uma busca, cidade ou vibe escolhida, o botão **🔔 Me avisa quando tiver** abre o bot com o alerta pronto.
 
-**Rotas:** `/` (app), `/e/<id>` (link próprio do evento: a prévia do WhatsApp mostra capa, data e local), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health` e `/status?chave=<STATUS_KEY>` (painel interno com a saúde das fontes; `/api/status` em JSON).
+Com favoritos salvos, **📨 Mandar para a galera** cria uma lista com link próprio (`/l/<código>`): cada amigo toca no que topa, sem conta, e todo mundo vê a contagem. A lista some quando o último rolê dela passa.
+
+**Rotas:** `/` (app), `/e/<id>` (link próprio do evento: a prévia do WhatsApp mostra capa, data e local), `/l/<código>` (lista para votar; API em `/api/listas`), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health` e `/status?chave=<STATUS_KEY>` (painel interno com a saúde das fontes; `/api/status` em JSON).
 
 > Os prints usam dados de exemplo gerados localmente.
 
@@ -82,7 +84,7 @@ No modo `--loop` (`bun start`), o bot faz long polling para os chats de `TELEGRA
 | `/alertas` | buscas salvas (`/desalertar <n>` apaga) |
 | `/ajuda` | comandos e preferências salvas |
 
-No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lembrete pronto (precisa de `TELEGRAM_BOT_USERNAME`). O digest diário também avisa quando uma fonte que trazia eventos fica dois dias seguidos sem nenhum.
+No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lembrete pronto (precisa de `TELEGRAM_BOT_USERNAME`). A cada digest o bot relê a página dos rolês com lembrete e avisa na hora se ele esgotou, está nos últimos ingressos, foi adiado ou cancelado (cancelado sai dos lembretes e não manda o "É amanhã!"). O digest diário também avisa quando uma fonte que trazia eventos fica dois dias seguidos sem nenhum.
 
 ## Fontes
 
@@ -127,11 +129,11 @@ Cada rodada de extração imprime um resumo com os descartes por motivo e uma am
 | `publicacao_antiga` | matéria publicada mais de 45 dias antes de ser coletada |
 | `duplicata` | mesma matéria vinda de outro feed no mesmo dia |
 | `ia_sem_evento` | a IA leu e não achou evento com data |
-| `manchete` | a IA devolveu a manchete como nome do evento |
+| `manchete` | a IA devolveu a manchete como nome do evento, e a segunda chance (pedir só o nome do cartaz, até 8 palavras) também não achou um nome |
 | `ja_passou` / `data_invalida` | data do evento no passado ou fora do formato |
 | `tentativas_esgotadas` | a IA falhou com o item 3 vezes; ele sai da fila |
 
-O mesmo resumo, por fonte e nos últimos 14 dias, fica no painel `/status?chave=<STATUS_KEY>`.
+Item recuperado na segunda chance vira evento e fica marcado em `items.rescued`. O mesmo resumo, com os recuperados, por fonte e nos últimos 14 dias, fica no painel `/status?chave=<STATUS_KEY>`.
 
 ```sh
 sqlite3 data/store.db "SELECT skip_reason, source, title FROM items WHERE title LIKE '%Gusttavo%'"
