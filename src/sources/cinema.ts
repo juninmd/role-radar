@@ -44,6 +44,23 @@ function duration(raw?: string): string | null {
   return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
 }
 
+/**
+ * A lista "nowplaying" da Ingresso.com traz também filmes em pré-venda, que
+ * ainda não estrearam. Separa o que passa hoje do que só estreia depois, para
+ * não anunciar como "em cartaz hoje" um filme que nem lançou.
+ */
+export function splitPresale<T extends { premiere: string | null }>(
+  movies: T[],
+  today: string,
+): { playing: T[]; presale: T[] } {
+  const playing: T[] = [];
+  const presale: T[] = [];
+  for (const m of movies)
+    (m.premiere && m.premiere > today ? presale : playing).push(m);
+  presale.sort((a, b) => (a.premiere ?? "").localeCompare(b.premiere ?? ""));
+  return { playing, presale };
+}
+
 /** Filmes em cartaz hoje por cidade (Ingresso.com nowplaying). */
 export async function nowPlaying(): Promise<CinemaDay[]> {
   const out: CinemaDay[] = [];
