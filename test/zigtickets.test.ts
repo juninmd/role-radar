@@ -110,23 +110,26 @@ test("syncZigTickets extrai eventos da região de __NEXT_DATA__ descartando onli
   );
 });
 
-test("home gigante da Zig Tickets não é lida até o fim", async () => {
-  // Corpo de 8 MB em chunks de 64 KB, contando quantos foram lidos.
+test("home e API gigantes da Zig Tickets não são lidas até o fim", async () => {
+  // Corpo de 8 MB em chunks de 64 KB, contando quantos foram lidos por
+  // resposta (agora são duas: a API paginada e a home).
   const CHUNKS = 128;
   const head = new TextEncoder().encode("<html>");
   const pad = new Uint8Array(64 * 1024).fill(0x20);
-  let pulled = 0;
+  const pulls: number[] = [];
   stubFetch(async () => {
     let sent = 0;
+    const i = pulls.push(0) - 1;
     const body = new ReadableStream<Uint8Array>({
       pull(ctrl) {
         if (sent++ >= CHUNKS) return ctrl.close();
-        pulled++;
+        pulls[i]++;
         ctrl.enqueue(sent === 1 ? Buffer.concat([head, pad]) : pad);
       },
     });
     return new Response(body);
   });
   await syncZigTickets(TODAY);
-  expect(pulled).toBeLessThan(CHUNKS);
+  expect(pulls.length).toBeGreaterThan(0);
+  for (const n of pulls) expect(n).toBeLessThan(CHUNKS);
 });

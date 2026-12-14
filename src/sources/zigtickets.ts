@@ -1,6 +1,6 @@
 import { inRegion, norm } from "../config/region.ts";
 import { upsertEvent } from "../db.ts";
-import { diaFinal, endereco } from "./comum.ts";
+import { diaFinal, endereco, todasAsPaginas } from "./comum.ts";
 import { readCapped } from "./public-url.ts";
 
 // Zig.tickets (antiga Superticket): forte presença em pubs, baladas e shows (Old Barn, Art House, etc.).
@@ -61,9 +61,87 @@ interface NextData {
   };
 }
 
-/** Eventos da Zig Tickets na região. */
+// API pública: catálogo nacional inteiro, 50 por página, `meta.last_page`
+// diz quando acabou (medido em 13/12/2026: 7 páginas, 314 eventos, contra os
+// destaques da home). Não dá para parar em página incompleta: a 1ª trouxe 48.
+const API = "https://zig.tickets/api/public/v1/events?per_page=50&page=";
+
+interface ApiEvent {
+  id?: number;
+  slug?: string;
+  name?: string;
+  status?: string;
+  starts_at?: string;
+  ends_at?: string | null;
+  is_closed?: boolean;
+  url?: string;
+  images?: { banner?: string | null; thumbnail?: string | null };
+  location?: { name?: string; city?: string; formatted_address?: string };
+}
+
+interface ApiPage {
+  data?: (ApiEvent | null)[];
+  meta?: { last_page?: number };
+}
+
+/** Todas as páginas da API → eventos da região gravados. */
+async function syncZigApi(today: string): Promise<number> {
+  const todos = await todasAsPaginas<ApiEvent | null>(
+    "zigtickets",
+    async (page) => {
+      const res = await fetch(`${API}${page}`, {
+        headers: { "user-agent": UA, accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = JSON.parse(await readCapped(res, MAX_HTML)) as ApiPage;
+      return {
+        itens: json.data ?? [],
+        fim: page >= (json.meta?.last_page ?? 1),
+      };
+    },
+    (ev) => String(ev?.id ?? `${ev?.slug}|${ev?.starts_at}`),
+  );
+  let stored = 0;
+  for (const ev of todos) {
+    if (!ev?.name || !ev.starts_at || ev.is_closed) continue;
+    const city = ev.location?.city;
+    if (!inRegion(city)) continue;
+    const date = ev.starts_at.slice(0, 10);
+    const validEnd = diaFinal(ev.starts_at, ev.ends_at);
+    if ((validEnd ?? date) < today) continue;
+    const time = ev.starts_at.slice(11, 16);
+    upsertEvent({
+      title: ev.name.trim(),
+      date,
+      end_date: validEnd,
+      time: time === "00:00" ? null : time,
+      venue: ev.location?.name || null,
+      city: city ?? null,
+      price: null,
+      link: ev.url?.startsWith(`${SITE}/`)
+        ? ev.url
+        : ev.slug
+          ? `${SITE}/evento/${ev.slug}`
+          : SITE,
+      image: ev.images?.banner || ev.images?.thumbnail || null,
+      end_time: horaLocal(ev.ends_at),
+      address: semCidade(ev.location?.formatted_address, city),
+    });
+    stored++;
+  }
+  console.log(`[zigtickets] API: ${stored} eventos de ${todos.length}`);
+  return stored;
+}
+
+/** Eventos da Zig Tickets na região: API paginada inteira + destaques da home. */
 export async function syncZigTickets(today: string): Promise<number> {
   let stored = 0;
+  try {
+    stored += await syncZigApi(today);
+  } catch (err) {
+    console.warn(`[zigtickets] API falhou: ${err}`);
+  }
   try {
     const res = await fetch(URL, {
       headers: { "user-agent": UA },
