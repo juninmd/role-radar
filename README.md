@@ -36,7 +36,7 @@ bilheterias + agendas + RSS ──► SQLite (dedupe) ──► curadoria com IA
 
 ### 🔎 Explorar
 
-Abre com o bloco **Hoje** (ou **Hoje à noite**, a partir das 17h): os rolês do dia num carrossel, com o tempo em Franca. Embaixo, faixa de 14 dias com "calor" por dia e lista agrupada por data, em cards com foto ou em linhas compactas. Rolê com 60% ou mais de chance de chuva ganha o selo ☔.
+Abre com o bloco **Hoje** (ou **Hoje à noite**, a partir das 17h): os rolês do dia num carrossel, com o tempo em Franca. Embaixo, faixa de 14 dias com "calor" por dia, um botão 📅 para pular para qualquer data e um botão por mês com rolê (réveillon, carnaval, férias), e lista agrupada por data, em cards com foto ou em linhas compactas. Rolê com 60% ou mais de chance de chuva ganha o selo ☔.
 
 ![Aba Explorar](docs/screenshots/explorar.webp)
 
@@ -74,6 +74,7 @@ No modo `--loop` (`bun start`), o bot faz long polling para os chats de `TELEGRA
 |---|---|
 | `/hoje` | eventos do dia, com os filtros do chat |
 | `/semana` | agenda dos próximos 7 dias |
+| `/dia 31/12` | rolês de qualquer data futura (aceita `25 de janeiro`, `réveillon`, `natal`) |
 | `/categoria show\|teatro\|cinema\|…\|todas` | escolhe as categorias |
 | `/silenciar <cidade>` | liga/desliga uma cidade |
 | `/lembretes` | rolês que o bot vai lembrar na véspera (`/esquecer <id>` cancela) |

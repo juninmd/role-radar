@@ -14,7 +14,7 @@ prioridade (`cityRank` em `src/config/region.ts`).
 
 | Plataforma | Endpoint | Observação |
 |---|---|---|
-| Sympla | página por cidade (payload RSC) | páginas 2+ das cidades pequenas não têm nada exclusivo; Ribeirão usa as duas páginas (48 vagas, 100% da cidade) |
+| Sympla | página por cidade (payload RSC) | lê todas as páginas de cada cidade; para na página incompleta, na primeira sem evento da região (o Sympla completa a lista com o resto do Brasil) ou na que repete a anterior |
 | Duoticket | home + página de cada evento | local/horário/título completo só existem no detalhe |
 | Evento ON (vitrine da Q2) | `/cidade/franca-sp` | Morada du Capiau, Teatro Municipal, Villa, Royal |
 | Mega Bilheteria | `web.megabilheteria.com/api/public/v2/events` | filtro de cidade não existe: pagina tudo e filtra localmente |

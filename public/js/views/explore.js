@@ -1,4 +1,10 @@
-import { alertPayload, icsQuery, todayPicks, weekendDays } from "../data.js";
+import {
+  alertPayload,
+  icsQuery,
+  monthsAhead,
+  todayPicks,
+  weekendDays,
+} from "../data.js";
 import { openDetail } from "../detail.js";
 import { setFilters, setLayout, state, toggleFav } from "../state.js";
 import {
@@ -15,6 +21,20 @@ import {
 import { card } from "./card.js";
 
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const MES = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
 const STRIP_DAYS = 14;
 const PAGE = 48;
 let shown = PAGE;
@@ -183,6 +203,80 @@ export function dayStrip(items, today) {
           label: `${humanDay(d, today)}: ${n} rolê${n === 1 ? "" : "s"}`,
         },
       );
+    }),
+    // Dia escolhido no calendário, além da faixa: fica visível e marcado.
+    f.day.length === 10 && !days.includes(f.day)
+      ? (() => {
+          const n = count(f.day);
+          return pill(
+            `dia-${f.day}`,
+            WD[weekday(f.day)],
+            f.day.slice(8),
+            `${MES[+f.day.slice(5, 7) - 1]}${f.day.slice(0, 4) !== today.slice(0, 4) ? ` ${f.day.slice(2, 4)}` : ""}`,
+            true,
+            () => setFilters({ day: "", when: "tudo" }),
+            {
+              heat: Math.min(1, n / max),
+              label: `${humanDay(f.day, today)}: ${n} rolê${n === 1 ? "" : "s"} (tocar solta o dia)`,
+            },
+          );
+        })()
+      : null,
+    datePicker(today),
+    // Meses à frente: navegar para o réveillon, o carnaval ou as férias sem
+    // rolar a lista inteira.
+    monthsAhead(items, today).map(({ month, n }) => {
+      const nome = MES[+month.slice(5) - 1];
+      const ano = month.slice(0, 4);
+      const outroAno = ano !== today.slice(0, 4);
+      return pill(
+        `mes-${month}`,
+        outroAno ? ano : "mês",
+        nome,
+        String(n),
+        f.day === month,
+        () =>
+          setFilters(
+            f.day === month
+              ? { day: "", when: "tudo" }
+              : { day: month, when: "tudo" },
+          ),
+        {
+          small: true,
+          label: `${nome}${outroAno ? ` de ${ano}` : ""}: ${n} rolê${n === 1 ? "" : "s"}`,
+        },
+      );
+    }),
+  );
+}
+
+/** "Outra data": calendário nativo para pular para qualquer dia futuro. */
+function datePicker(today) {
+  return h(
+    "label",
+    {
+      class: "daypill word pick",
+      title: "Escolher qualquer data futura",
+    },
+    h("small", { "aria-hidden": "true" }, "outra"),
+    h("b", { "aria-hidden": "true" }, "📅"),
+    h("i", { "aria-hidden": "true" }, "data"),
+    h("input", {
+      id: "dia-outro",
+      type: "date",
+      min: today,
+      "aria-label": "Escolher outra data",
+      // O input cobre o botão inteiro; no desktop o clique só abre o
+      // calendário no ícone, então pede para abrir de qualquer ponto.
+      onclick: (e) => {
+        try {
+          e.target.showPicker?.();
+        } catch {}
+      },
+      onchange: (e) => {
+        const v = e.target.value;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setFilters({ day: v, when: "tudo" });
+      },
     }),
   );
 }

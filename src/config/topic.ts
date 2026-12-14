@@ -114,6 +114,15 @@ Regras do digest:
       ),
     },
     {
+      // Data comemorativa é anunciada com semanas de antecedência, em matéria
+      // de "opções para a virada": sem esta busca o réveillon só aparecia se
+      // caísse nas primeiras páginas das bilheterias.
+      name: "Réveillon e datas comemorativas",
+      url: gnews(
+        'réveillon OR "virada do ano" OR "ano novo" OR carnaval Franca OR "Ribeirão Preto" festa OR ingressos',
+      ),
+    },
+    {
       name: "Festas e festivais Franca",
       url: gnews(
         '"Festbar" OR "Expoagro" OR "Carnaval" OR "Festival" Franca SP',

@@ -112,12 +112,56 @@ export function weekendDays(today) {
   return out;
 }
 
+/**
+ * O filtro `day` aceita um dia ("2026-12-31") ou um mês inteiro ("2027-01"):
+ * é o que deixa navegar para qualquer data futura, não só a faixa de 14 dias.
+ * Devolve [primeiro, último] dia, ou null se o valor não for nenhum dos dois.
+ */
+export function dayRange(day) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return [day, day];
+  const m = /^(\d{4})-(\d{2})$/.exec(day);
+  if (!m || +m[2] < 1 || +m[2] > 12) return null;
+  const last = new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate();
+  return [`${day}-01`, `${day}-${String(last).padStart(2, "0")}`];
+}
+
+/**
+ * Meses com rolê a partir do mês de hoje: [{ month: "2027-01", n }].
+ * `items` chega filtrado por tudo, menos a data.
+ */
+export function monthsAhead(items, today) {
+  const counts = new Map();
+  // Só vira botão o mês em que algum rolê começa: um curso de dois anos não
+  // pode encher a faixa com 24 meses de "1 rolê".
+  const starts = new Set();
+  const first = today.slice(0, 7);
+  for (const it of items) {
+    if (!it.date) continue;
+    starts.add(it.date.slice(0, 7) < first ? first : it.date.slice(0, 7));
+    // Evento de vários meses (exposição, temporada) conta em cada um deles.
+    let m = it.date.slice(0, 7) < first ? first : it.date.slice(0, 7);
+    const end = (it.endDate ?? it.date).slice(0, 7);
+    for (let guard = 0; m <= end && guard < 36; guard++) {
+      counts.set(m, (counts.get(m) ?? 0) + 1);
+      const [y, mo] = m.split("-").map(Number);
+      m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+    }
+  }
+  return [...counts]
+    .filter(([m]) => starts.has(m))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, n]) => ({ month, n }));
+}
+
 function matchesWhen(it, f, today) {
   if (!it.date) return true; // lugar fixo: sempre aberto pro radar
   // Festival de vários dias vale para qualquer dia que ele cubra.
   const overlaps = (from, to) =>
     it.date <= to && (it.endDate ?? it.date) >= from;
-  if (f.day) return overlaps(f.day, f.day);
+  if (f.day) {
+    const r = dayRange(f.day);
+    return r ? overlaps(r[0], r[1]) : true;
+  }
   switch (f.when) {
     case "hoje":
       return overlaps(today, today);
