@@ -244,3 +244,55 @@
     transition: none !important;
   }
 }
+
+/* Topbar no celular: os contadores viram uma linha de texto (.mobile-sum). */
+.mobile-sum {
+  display: none;
+}
+@media (max-width: 640px) {
+  .stats,
+  .region-label {
+    display: none;
+  }
+  .mobile-sum {
+    display: inline;
+  }
+}
+
+/* Detalhe: aviso de chuva e "antes do rolê, perto dali". */
+.rain-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgb(255 181 71 / 0.45);
+  background: rgb(255 181 71 / 0.12);
+}
+.near h3 {
+  font-size: 1rem;
+  margin: 16px 0 6px;
+}
+.near ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.near-item {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 6px 2px;
+}
+.near-item b {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}

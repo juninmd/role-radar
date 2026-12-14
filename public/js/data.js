@@ -195,3 +195,55 @@ export function icsQuery(f, favs) {
   }
   return p.toString();
 }
+
+/**
+ * Ordem do bloco "Hoje": favorito, depois o que ainda vai começar (de noite
+ * primeiro, a partir das 17h), com capa e novo no radar ganhando desempate.
+ */
+export function todayPicks(items, today, favs, hour) {
+  const score = (it) => {
+    const hh = it.time ? Number(it.time.slice(0, 2)) : null;
+    return (
+      (favs.has(it.id) ? 8 : 0) +
+      (hh === null ? 1 : hh >= hour ? 3 : 0) +
+      (hh !== null && hh >= 17 ? 2 : 0) +
+      (/^https?:\/\//i.test(it.image ?? "") ? 1 : 0) +
+      (it.isNew ? 1 : 0)
+    );
+  };
+  return items
+    .filter(
+      (it) =>
+        it.kind === "evento" &&
+        it.date &&
+        it.date <= today &&
+        (it.endDate ?? it.date) >= today,
+    )
+    .map((it) => ({ it, s: score(it) }))
+    .sort(
+      (a, b) =>
+        b.s - a.s || (a.it.time ?? "99").localeCompare(b.it.time ?? "99"),
+    )
+    .map((x) => x.it);
+}
+
+/** Busca/filtro atual vira alerta no bot: /start alerta_<base64url>. */
+export function alertPayload(f) {
+  const term = f.q.trim();
+  const city = f.cities.length === 1 ? f.cities[0] : "";
+  const cat = f.cats.length === 1 ? f.cats[0] : "";
+  if (!term && !city && !cat) return null;
+  const enc = (t) => {
+    const bytes = new TextEncoder().encode([t, city, cat].join("\t"));
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+  let t = term;
+  let out = enc(t);
+  while (`alerta_${out}`.length > 64 && t) {
+    t = Array.from(t).slice(0, -1).join("");
+    out = enc(t);
+  }
+  return `alerta_${out}`.length <= 64 ? `alerta_${out}` : null;
+}

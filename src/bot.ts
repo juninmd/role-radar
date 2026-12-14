@@ -1,3 +1,15 @@
+import {
+  type AlertQuery,
+  addAlert,
+  alertsFor,
+  decodeAlertPayload,
+  describeAlert,
+  MAX_ALERTS_PER_CHAT,
+  markAlertHits,
+  matchesAlert,
+  parseAlert,
+  removeAlert,
+} from "./alerts.ts";
 import { env } from "./config/env.ts";
 import { norm } from "./config/region.ts";
 import { topic } from "./config/topic.ts";
@@ -82,7 +94,50 @@ export function handleCommand(
       nowIso,
     );
 
+  // Botão "Me avisa" do site: /start alerta_<base64url da busca>.
+  const alertLink = decodeAlertPayload(cmd.args[0] ?? "");
+  if (cmd.command === "start" && alertLink)
+    return createAlert(chatId, alertLink, nowIso);
+
   switch (cmd.command) {
+    case "alerta": {
+      const q = parseAlert(cmd.args.join(" "));
+      if (!q)
+        return [
+          {
+            text: "🔔 Diga o que procurar. Exemplos:\n`/alerta Theatro Pedro II`\n`/alerta comedia em Franca`\n`/alerta Banda Tal em Ribeirão Preto`",
+          },
+        ];
+      return createAlert(chatId, q, nowIso);
+    }
+
+    case "alertas": {
+      const list = alertsFor(chatId);
+      if (!list.length)
+        return [
+          {
+            text: "🔔 Nenhum alerta. Crie com `/alerta <artista, local ou tipo>` ou pelo botão 🔔 Me avisa do site.",
+          },
+        ];
+      return [
+        {
+          text: `🔔 *Seus alertas*\n\n${list.map((a) => `• ${mdSafe(describeAlert(a))}\n  /desalertar ${a.id}`).join("\n")}`,
+        },
+      ];
+    }
+
+    case "desalertar": {
+      const id = Number(cmd.args[0]);
+      return [
+        {
+          text:
+            Number.isInteger(id) && removeAlert(chatId, id)
+              ? "🔕 Alerta apagado."
+              : "⚠️ Não achei esse alerta. Veja /alertas.",
+        },
+      ];
+    }
+
     case "lembrar": {
       const id = cmd.args[0]?.toLowerCase();
       const ev = id ? getEvent(id) : null;
@@ -133,6 +188,8 @@ export function handleCommand(
         "/categoria show|teatro|cinema|comedia|infantil|esporte|festa|gastronomia|cultura|outros|todas — Filtra por categoria",
         "/silenciar <cidade> — Alterna o silenciamento de uma cidade",
         "/lembretes — Rolês que vou te lembrar na véspera",
+        "/alerta <artista, local ou tipo> [em <cidade>] — Aviso quando aparecer rolê assim",
+        "/alertas — Suas buscas salvas (/desalertar <n> apaga)",
         "",
         `📍 Cidades silenciadas: ${prefs.silenced_cities.length ? prefs.silenced_cities.map(mdSafe).join(", ") : "nenhuma"}`,
         `🎭 Categorias filtradas: ${prefs.filter_categories.length ? prefs.filter_categories.join(", ") : "todas"}`,
@@ -270,6 +327,43 @@ export function handleCommand(
         },
       ];
   }
+}
+
+/**
+ * Salva a busca e já mostra o que bate hoje: o que foi mostrado aqui não
+ * volta como "novo" no próximo digest.
+ */
+function createAlert(
+  chatId: string,
+  q: AlertQuery,
+  nowIso: string,
+): BotResponse[] {
+  const saved = addAlert(chatId, q);
+  if (!saved)
+    return [
+      {
+        text: `⚠️ Você já tem ${MAX_ALERTS_PER_CHAT} alertas. Apague algum em /alertas.`,
+      },
+    ];
+  const { alert, created } = saved;
+  const agora = eventsBetween(nowIso, "9999-12-31").filter((ev) =>
+    matchesAlert(ev, alert),
+  );
+  markAlertHits(
+    alert.id,
+    agora.map((ev) => ev.id),
+  );
+  const head = `🔔 ${created ? "Alerta criado" : "Esse alerta já existia"}: ${mdSafe(describeAlert(alert))}. Aviso aqui quando aparecer rolê novo assim.\nPara apagar: /desalertar ${alert.id}`;
+  if (!agora.length) return [{ text: head }];
+  const rows = agora
+    .slice(0, 8)
+    .map((ev) => `• ${agendaTitle(ev)} — ${humanDay(ev.date)}`);
+  const mais = agora.length > 8 ? `\n…e mais ${agora.length - 8} no site.` : "";
+  return [
+    {
+      text: `${head}\n\n*Já no radar:*\n${rows.join("\n")}${mais}`,
+    },
+  ];
 }
 
 /**

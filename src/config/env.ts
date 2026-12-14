@@ -28,6 +28,9 @@ export const env = {
   // Endereço público do dashboard (https://…) para as metas og:; vazio = Host da requisição.
   publicUrl: (process.env.PUBLIC_URL ?? "").trim(),
 
+  // Chave do painel /status?chave=… (saúde das fontes); vazio = rota desligada.
+  statusKey: (process.env.STATUS_KEY ?? "").trim(),
+
   cronIngestion: process.env.CRON_INGESTION ?? "*/30 * * * *",
   // PORT vazia cai no padrão: Number("") é 0, e a porta 0 é escolhida pelo SO.
   port: num(process.env.PORT, 3000),

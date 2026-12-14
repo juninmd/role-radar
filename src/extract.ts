@@ -3,10 +3,12 @@ import { env } from "./config/env.ts";
 import {
   canonicalTitle,
   type Item,
+  MAX_ITEM_ATTEMPTS,
   markAttempt,
   markDigested,
   pendingCount,
   pendingItems,
+  retireExhaustedItems,
   upsertEvent,
 } from "./db.ts";
 import { pool } from "./pool.ts";
@@ -178,7 +180,8 @@ export type SkipReason =
   | "ia_sem_evento"
   | "data_invalida"
   | "ja_passou"
-  | "manchete";
+  | "manchete"
+  | "tentativas_esgotadas";
 
 interface BatchResult {
   stored: number;
@@ -319,6 +322,11 @@ export async function extractEvents(today: string): Promise<number> {
   // descartado de graça, senão a fila cresce pra sempre e itens antigos
   // nunca chegam a ser lidos.
   const limit = env.digestMaxItems * 10;
+  const esgotados = retireExhaustedItems();
+  if (esgotados)
+    console.log(
+      `[extract] ${esgotados} item(ns) saíram da fila após ${MAX_ITEM_ATTEMPTS} tentativas (tentativas_esgotadas)`,
+    );
   const queue = pendingItems(limit);
   if (!queue.length) {
     console.log("[extract] nada novo para extrair");

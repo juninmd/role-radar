@@ -5,7 +5,14 @@ import { dirname } from "node:path";
 import { env } from "./config/env.ts";
 import { norm, REGION_CITIES } from "./config/region.ts";
 
-mkdirSync(dirname(env.dbPath), { recursive: true });
+// Sem permissão no diretório o import quebrava com um EACCES genérico.
+try {
+  mkdirSync(dirname(env.dbPath), { recursive: true });
+} catch (err) {
+  throw new Error(
+    `não consegui criar ${dirname(env.dbPath)} para o banco (uid ${process.getuid?.() ?? "?"}): ${err}. Ajuste DB_PATH ou monte um volume gravável.`,
+  );
+}
 
 export const db = new Database(env.dbPath, { create: true });
 db.exec("PRAGMA journal_mode = WAL;");
@@ -674,6 +681,18 @@ export function markDigested(
     for (const id of list) stmt.run(reason(id), id);
   });
   tx(ids);
+}
+
+/**
+ * Item que esgotou as tentativas da IA ficava com digested = 0 para sempre:
+ * fora da fila, mas também fora da poda. Agora sai com motivo próprio.
+ */
+export function retireExhaustedItems(): number {
+  return db
+    .prepare(
+      "UPDATE items SET digested = 1, skip_reason = 'tentativas_esgotadas' WHERE digested = 0 AND attempts >= ?",
+    )
+    .run(MAX_ITEM_ATTEMPTS).changes;
 }
 
 /** Quantos itens esperam extração — para avisar quando a fila passa do teto lido. */

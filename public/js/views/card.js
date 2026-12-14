@@ -1,6 +1,14 @@
 import { openDetail } from "../detail.js";
 import { state, toggleFav } from "../state.js";
-import { CATS, fmtKm, fmtPrice, h, humanDay, safeUrl } from "../util.js";
+import {
+  CATS,
+  fmtKm,
+  fmtPrice,
+  h,
+  humanDay,
+  RAIN_ALERT,
+  safeUrl,
+} from "../util.js";
 
 export function card(it, { compact = false, onPick = null } = {}) {
   const cat = CATS[it.category] ?? CATS.outros;
@@ -28,6 +36,8 @@ export function card(it, { compact = false, onPick = null } = {}) {
           it.time,
           it.city,
           fmtPrice(it),
+          it.weather?.chuva >= RAIN_ALERT &&
+            `${it.weather.chuva}% de chance de chuva`,
         ]
           .filter(Boolean)
           .join(", ")}`,
@@ -58,6 +68,16 @@ export function card(it, { compact = false, onPick = null } = {}) {
             ? h("span", { class: "badge free" }, "GRÁTIS")
             : null,
           it.daily ? h("span", { class: "badge" }, "✨ dica do dia") : null,
+          it.weather?.chuva >= RAIN_ALERT
+            ? h(
+                "span",
+                {
+                  class: "badge rain",
+                  title: "Chance de chuva no dia",
+                },
+                `☔ ${it.weather.chuva}%`,
+              )
+            : null,
         ),
       ),
       h(

@@ -317,3 +317,65 @@
 :root[data-theme="light"] .card-cat {
   color: color-mix(in srgb, var(--cat) 50%, #000);
 }
+
+/* ── Bloco "Hoje" (primeira coisa da aba Explorar) ── */
+.today-hero {
+  padding: 14px;
+  margin-bottom: 14px;
+  background:
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--accent-2) 22%, transparent),
+      color-mix(in srgb, var(--accent) 10%, transparent)
+    ),
+    var(--glass);
+}
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+.today-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+.today-head p {
+  margin: 0;
+}
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(230px, 280px);
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+.rail > * {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.rail .card {
+  height: 100%;
+}
+.explore-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  padding: 16px 0 4px;
+}
+.badge.rain {
+  background: #1d4ed8;
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .rail {
+    grid-auto-columns: 78%;
+  }
+}

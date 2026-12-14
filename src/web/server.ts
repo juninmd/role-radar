@@ -3,6 +3,7 @@ import { join, relative, sep } from "node:path";
 import { env } from "../config/env.ts";
 import { buildCatalog, type Catalog, type CatalogEvent } from "./catalog.ts";
 import { buildIcs } from "./ics.ts";
+import { buildStatus, renderStatus } from "./status.ts";
 
 const TZ = "America/Sao_Paulo";
 const PUBLIC_DIR = join(import.meta.dir, "..", "..", "public");
@@ -81,6 +82,71 @@ export function publicOrigin(req: Request, fixed = env.publicUrl): string {
   return okHost && okProto ? `${proto}://${host}` : url.origin;
 }
 
+const escAttr = (s: string) =>
+  s.replace(
+    /[&"<>']/g,
+    (c) =>
+      ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;", "'": "&#39;" })[
+        c
+      ] as string,
+  );
+
+const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** "sáb 19/12 às 21:00" — data curta para a prévia do link. */
+export function shortWhen(ev: Pick<CatalogEvent, "date" | "time">): string {
+  const [y, m, d] = ev.date.split("-").map(Number);
+  const wd = DIAS_SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${wd} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}${ev.time ? ` às ${ev.time}` : ""}`;
+}
+
+/**
+ * index.html com as metas og: do evento: o WhatsApp lê só o HTML do link, e
+ * o que vem depois do # nunca chega ao servidor. Sem capa, fica o og.png.
+ */
+export function eventPage(
+  html: string,
+  ev: CatalogEvent,
+  origin: string,
+): string {
+  const when = shortWhen(ev);
+  const title = `${ev.title} · ${when}`;
+  const desc = [
+    [ev.venue, ev.city].filter(Boolean).join(", "),
+    ev.price,
+    "no Rolê Radar",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const url = `${origin}/e/${encodeURIComponent(ev.id)}`;
+  const meta = (attr: string, key: string, value: string) => (h: string) =>
+    h.replace(
+      new RegExp(`(<meta ${attr}="${key}" content=")[^"]*(")`),
+      // Função, não string: "$&" num título viraria padrão de substituição.
+      (_, a: string, b: string) => `${a}${escAttr(value)}${b}`,
+    );
+  let out = [
+    meta("property", "og:title", title),
+    meta("property", "og:description", desc),
+    meta("name", "description", desc),
+    meta("property", "og:url", url),
+    meta("property", "og:image:alt", ev.title),
+  ].reduce((h, f) => f(h), html);
+  out = out.replace(
+    /<title>[^<]*<\/title>/,
+    () => `<title>${escAttr(title)} — Rolê Radar</title>`,
+  );
+  if (ev.image) {
+    // Capa de bilheteria tem tamanho desconhecido: as dimensões do og.png sairiam erradas.
+    out = meta(
+      "property",
+      "og:image",
+      ev.image,
+    )(out).replace(/\s*<meta property="og:image:(width|height)"[^>]*>/g, "");
+  }
+  return out;
+}
+
 /**
  * Agenda recortada pela query: ?ids= (favoritos), ?cidade=, ?cat= e
  * ?preco=gratis|50|100 (+ semPreco=1 para manter os sem preço). Sem
@@ -117,6 +183,7 @@ export function filterIcsEvents(
 export function createHandler(
   publicDir = PUBLIC_DIR,
   build: (day: string) => Catalog = buildCatalog,
+  statusKey = env.statusKey,
 ) {
   const files = listPublic(publicDir);
   const today = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
@@ -218,6 +285,44 @@ export function createHandler(
           "content-disposition": 'attachment; filename="role-radar.ics"',
           "cache-control": "public, max-age=300",
         },
+      });
+    }
+    if (pathname === "/status" || pathname === "/api/status") {
+      const params = new URL(req.url).searchParams;
+      // Sem STATUS_KEY a rota nem existe: nomes de fontes e motivos são internos.
+      if (!statusKey || params.get("chave") !== statusKey)
+        return new Response("não encontrado", { status: 404 });
+      const data = buildStatus(today());
+      const priv = {
+        ...SECURITY_HEADERS,
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex",
+      };
+      return pathname === "/api/status"
+        ? Response.json(data, { headers: priv })
+        : new Response(renderStatus(data), {
+            headers: { ...priv, "content-type": "text/html;charset=utf-8" },
+          });
+    }
+    if (pathname.startsWith("/e/")) {
+      const index = files.get("/index.html");
+      if (!index) return new Response("não encontrado", { status: 404 });
+      let id = "";
+      try {
+        id = decodeURIComponent(pathname.slice(3));
+      } catch {}
+      const origin = publicOrigin(req);
+      const ev = current().catalog.events.find((e) => e.id === id);
+      const { raw } = page(index, origin);
+      const html = new TextDecoder().decode(raw);
+      // Evento que já passou abre o app normal (status 200): o link não quebra.
+      const body = new TextEncoder().encode(
+        ev ? eventPage(html, ev, origin) : html,
+      );
+      return send(req, body, new Uint8Array(Bun.gzipSync(body)), {
+        ...SECURITY_HEADERS,
+        "content-type": "text/html;charset=utf-8",
+        "cache-control": "no-cache",
       });
     }
     if (pathname === "/api/catalog") {

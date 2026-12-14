@@ -1,12 +1,16 @@
 import { state, toggleFav } from "./state.js";
 import {
   CATS,
+  distanceKm,
+  eventUrl,
   fmtKm,
   fmtPrice,
+  fmtWeather,
   h,
   humanDay,
   KINDS,
   link,
+  RAIN_ALERT,
   relDays,
   safeUrl,
   toast,
@@ -58,8 +62,32 @@ export function calendarUrl(it) {
   return `https://calendar.google.com/calendar/render?${p}`;
 }
 
+/** Raio do "antes do rolê, perto dali": dá para ir a pé. */
+const NEAR_KM = 1.5;
+
+/**
+ * Bares, restaurantes e cafés (lugares fixos de "comer & beber") perto do
+ * local do evento. Só com endereço geocodificado: o centro da cidade daria
+ * uma lista que não tem nada a ver com o rolê.
+ */
+export function nearbyFood(it, items) {
+  if (it.kind !== "evento" || !it.pin || it.pin.approx) return [];
+  return items
+    .filter(
+      (x) =>
+        x.kind === "lugar" &&
+        x.category === "gastronomia" &&
+        x.pin &&
+        !x.pin.approx,
+    )
+    .map((x) => ({ it: x, km: distanceKm(it.pin, x.pin) }))
+    .filter((x) => x.km <= NEAR_KM)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, 3);
+}
+
 async function share(it) {
-  const url = `${location.origin}${location.pathname}#${new URLSearchParams({ item: it.id })}`;
+  const url = eventUrl(it);
   const text = `${it.title}${it.date ? ` — ${humanDay(it.date, state.catalog.today)}` : ""}`;
   try {
     if (navigator.share) await navigator.share({ title: it.title, text, url });
@@ -171,8 +199,26 @@ export function openDetail(it, { keepFocus = false } = {}) {
         fmtPrice(it)
           ? [h("dt", {}, "💰 Preço"), h("dd", {}, fmtPrice(it))]
           : null,
+        it.weather
+          ? [
+              h("dt", {}, "🌡️ Tempo"),
+              h(
+                "dd",
+                {},
+                `${fmtWeather(it.weather)} (previsão para ${humanDay(it.date < state.catalog.today ? state.catalog.today : it.date, state.catalog.today).toLowerCase()})`,
+              ),
+            ]
+          : null,
       ),
+      it.weather?.chuva >= RAIN_ALERT
+        ? h(
+            "p",
+            { class: "rain-note" },
+            "☔ Boa chance de chuva nesse dia. Se for ao ar livre, confira com o organizador ou leve capa.",
+          )
+        : null,
       it.description ? h("p", { class: "desc" }, it.description) : null,
+      nearBlock(it),
       h(
         "div",
         { class: "actions" },
@@ -210,6 +256,36 @@ export function openDetail(it, { keepFocus = false } = {}) {
   (keepFocus ? drawer.querySelector("[data-fav]") : close).focus();
 }
 
+function nearBlock(it) {
+  const near = nearbyFood(it, state.items);
+  if (!near.length) return null;
+  return h(
+    "section",
+    { class: "near", "aria-labelledby": "near-title" },
+    h("h3", { id: "near-title" }, "🍻 Antes do rolê, perto dali"),
+    h(
+      "ul",
+      {},
+      near.map(({ it: spot, km }) =>
+        h(
+          "li",
+          {},
+          h(
+            "button",
+            {
+              type: "button",
+              class: "near-item",
+              onclick: () => openDetail(spot),
+            },
+            h("b", {}, fmtKm(km)),
+            h("span", {}, spot.title),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 // Diálogo modal: o resto da página sai da árvore de foco e da leitura de tela.
 function setPageInert(on) {
   for (const el of document.body.children) {
@@ -224,6 +300,10 @@ export function closeDetail() {
   drawer.hidden = true;
   document.getElementById("backdrop").hidden = true;
   setPageInert(false);
+  // Link próprio (/e/<id>) volta para a raiz ao fechar: o filtro compartilhado
+  // depois não pode reabrir este rolê.
+  if (location.pathname.startsWith("/e/"))
+    history.replaceState(null, "", `/${location.hash}`);
   const id = current?.id;
   current = null;
   // Favoritar refaz a lista e tira o card de origem do DOM: foca o card novo.

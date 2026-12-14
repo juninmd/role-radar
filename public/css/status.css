@@ -1,0 +1,148 @@
+/* Painel interno /status: página sem script, servida pelo próprio servidor. */
+:root {
+  color-scheme: dark light;
+  --bg: #070914;
+  --text: #eef0ff;
+  --muted: #a9aed6;
+  --line: rgb(255 255 255 / 0.1);
+  --ok: #4fffe0;
+  --bad: #ff5f7e;
+  --warn: #ffb547;
+  --bar: #ff4fd8;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f5fb;
+    --text: #141838;
+    --muted: #4a5072;
+    --line: rgb(20 24 58 / 0.12);
+    --ok: #007a69;
+    --bad: #c4234a;
+    --warn: #9a5b00;
+    --bar: #b0168f;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px / 1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+main {
+  max-width: 980px;
+  margin: auto;
+  padding: 24px max(16px, env(safe-area-inset-left));
+}
+h1 {
+  font-size: 32px;
+  margin: 0 0 8px;
+}
+h2 {
+  font-size: 20px;
+  margin: 32px 0 8px;
+}
+.muted {
+  color: var(--muted);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px 6px;
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+}
+thead th {
+  color: var(--muted);
+  font-weight: 600;
+  border: 0;
+}
+.spark {
+  width: 140px;
+  height: 24px;
+  display: block;
+}
+.spark rect {
+  fill: var(--ok);
+}
+.spark .zero {
+  fill: var(--muted);
+}
+.spark .fail {
+  fill: var(--bad);
+}
+.spark .none {
+  fill: var(--line);
+}
+.tag {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+}
+.tag.ok {
+  color: var(--ok);
+}
+.tag.secou {
+  color: var(--bad);
+}
+.tag.instavel {
+  color: var(--warn);
+}
+.tag.vazia {
+  color: var(--muted);
+}
+details {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 44px;
+  align-items: center;
+}
+summary span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.reasons {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.reasons li {
+  display: grid;
+  grid-template-columns: 180px 1fr 48px;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+}
+.reasons meter {
+  width: 100%;
+}
+code {
+  font-size: 13px;
+}

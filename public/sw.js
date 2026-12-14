@@ -56,7 +56,9 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   // Só GET da própria origem; .ics é download, não precisa de cópia offline.
   if (req.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname === "/agenda.ics") return;
+  // Painel interno não fica em cache (traz a chave na URL).
+  if (url.pathname === "/agenda.ics" || url.pathname.endsWith("/status"))
+    return;
   e.respondWith(
     fetch(req)
       .then((res) => {
