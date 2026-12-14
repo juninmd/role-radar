@@ -11,7 +11,7 @@ Este documento cataloga de forma exaustiva todas as fontes de eventos pesquisada
 | **Sympla** | `https://www.sympla.com.br/eventos/{cidade-slug}` | Franca, Ribeirão Preto, Batatais, etc. | Extrai dados do payload React Server Component (RSC). Lê todas as páginas de cada cidade até a primeira sem evento da região (em 12/2026, Ribeirão tinha 4 páginas e o réveillon estava da 3ª em diante). |
 | **Q2 Ingressos** | `https://cdn.q2ingressos.com.br/assets/api/nextEvents.json` | Franca (sede da empresa), Batatais, RP | Catálogo JSON leve e oficial servido via CDN. Traz Villa Eventos, Agrobar, Morada du Capiau, congressos e shows regionais. Link: `/events/{Slug}`. |
 | **Guichê Web** | `POST https://www.guicheweb.com.br/webservices/api/api.php` | Sertãozinho, Ribeirão Preto, Franca | Requisição multipart com `a=carregar_home&pesquisa={cidade}`. Cobre tardezinhas, festivais cervejeiros, Oktoberfest e shows sertanejos. |
-| **Zig.tickets** | `https://zig.tickets/` (`__NEXT_DATA__`) | Ribeirão Preto, Franca, Altinópolis | Next.js SSR. Objeto `props.pageProps.events.events` expõe catálogo nacional com filtragem regional instantânea. Pubs, Art House, Old Barn, baladas. Link: `/eventos/{slug}`. |
+| **Zig.tickets** | API `https://zig.tickets/api/public/v1/events?per_page=50&page=N` + `https://zig.tickets/` (`__NEXT_DATA__`) | Ribeirão Preto, Franca, Altinópolis | Next.js SSR. Objeto `props.pageProps.events.events` expõe catálogo nacional com filtragem regional instantânea. Pubs, Art House, Old Barn, baladas. Link: `/eventos/{slug}`. |
 | **Articket** | `GET https://articket.com.br/api/search?q={cidade}` | Ribeirão Preto, região | API JSON aberta. Foco em shows de rock, tributos e casas underground (Toca do Jack Pub, Armazém Baixada). |
 | **OTicket** | `GET https://api.oticket.com.br/search?city=&producer=` | Franca (empresa local), Orlândia, RP | API aberta JSON. `city=` vazio traz ~100 eventos da região sem paginação. Club Show Franca, Paggio Gastrobar, Unifran. |
 | **Mega Bilheteria** | `GET https://web.megabilheteria.com/api/public/v2/events` | Franca, Bebedouro, Batatais, RP | Filtro de cidade da API é ignorado; radar busca páginas e filtra localmente via `inRegion()`. Teatros municipais e stand-up comedy. |
@@ -60,10 +60,10 @@ Este documento cataloga de forma exaustiva todas as fontes de eventos pesquisada
 | **Blacktag** | `https://blacktag.com.br/busca?q=Franca` | 404 / Cloudflare Turnstile | Rotas de busca não expostas como API pública e proteção Cloudflare em requisições diretas. |
 | **IngressoLive** | `https://www.ingressolive.com/eventos?cidade=Franca` | 404 na busca | Histórico universitário pontual (Barraco Baco), mas plataforma não oferece busca pública estruturada por cidade para 2026. |
 | **INTI (Byinti)** | `https://byinti.com/` | CMS WordPress na home (sem listagem global) | Cada organizador usa seu subdomínio dedicado (ex.: `casacorribeiraopreto.byinti.com`). Sem catálogo unificado de busca. |
-| **Ticket360** | `/eventos/pesquisar?s=` | 200 (0 eventos na região) | API responde, mas locais cadastrados (Castelinho Franca, Ribeirão Shopping) não têm venda ativa. |
+| **Ticket360** | `/cidade/<uf>/<slug>` (antes `/eventos/pesquisar?s=`, 404 desde 12/2026) | 200 (0 eventos na região) | API responde, mas locais cadastrados (Castelinho Franca, Ribeirão Shopping) não têm venda ativa. |
 | **Ticket Fácil** | `/search.html?q=` | 200 (0 eventos na região) | Sem atrações no interior de SP. |
 | **Bilheteria Digital** | `/busca/franca/as/1` | 200 (sem eventos) | Vendas raras no Livre Bar, atualmente sem agenda ativa. |
-| **Uhuu** | `/busca?termo=` | 200 (sem eventos na região) | Sem casas cadastradas em Franca/região. |
+| **Uhuu** | home `uhuu.com/` (antes `/busca?termo=`, em Disallow no robots.txt) | 200 (sem eventos na região) | Sem casas cadastradas em Franca/região. |
 | **Bilheteria Express** | `/agendas/` | 200 (sem eventos na região) | Foco predominante na Grande SP e ABC. |
 | **Eventbrite** | `/d/brazil--franca/events/` | 200 (lixo / genérico) | Devolve eventos online internacionais ou repetidos; sem sinal útil local. |
 | **Eventim** | `eventim.com.br` | Timeout / 403 | Bloqueio WAF estrito; foco em megashows na capital. |

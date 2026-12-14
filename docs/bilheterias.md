@@ -26,7 +26,7 @@ prioridade (`cityRank` em `src/config/region.ts`).
 | Sesc Franca | API de atividades | Franca (1005) e Ribeirão Preto (35) |
 | Q2 Ingressos | `cdn.q2ingressos.com.br/assets/api/nextEvents.json` | Sede em Franca; cobre Villa Eventos, Agrobar, Morada du Capiau, Batatais |
 | Guichê Web | `/webservices/api/api.php` (`carregar_home`) | POST multipart por cidade; cobre Sertãozinho (Tardezinha, Oktoberfest) e Ribeirão |
-| Zig Tickets | `zig.tickets/` (`__NEXT_DATA__`) | Pubs e baladas (Old Barn Pub, Art House, shows em Ribeirão/Franca) |
+| Zig Tickets | API `zig.tickets/api/public/v1/events?per_page=50&page=N` (até `meta.last_page`) + `zig.tickets/` (`__NEXT_DATA__`) | Pubs e baladas (Old Barn Pub, Art House, shows em Ribeirão/Franca) |
 | Articket | `articket.com.br/api/search?q=<cidade>` | Shows de rock e casas underground (Toca do Jack Pub, Armazém Baixada) |
 | Minha Entrada | `/buscar-eventos?buscaNome=&buscaLocal=<cidade>` | fragmento HTML; só Ribeirão tem resultado (Franca/Batatais: 0) |
 | Theatro Pedro II (agenda própria) | `/agenda.php` | HTML com horário e capa; complementa a Ingresso Nacional |
@@ -126,3 +126,19 @@ TicketMais, Alô Ingressos, Eventbrite.
 - **Ticketmaker**: ver tabela acima.
 - **SESI-SP**, prefeituras de Batatais/Ituverava: HTML de notícias, sem agenda estruturada.
 
+
+### Catálogo completo (12/2026)
+
+Medido em 13/12/2026 com HTML cru, para não perder evento por paginação:
+
+- **Zig Tickets** — API pública `GET /api/public/v1/events?per_page=50&page=N`
+  (filtros `city`, `state`, `q`). Fim em `page >= meta.last_page`; não parar em
+  página incompleta (a 1ª trouxe 48). 7 páginas, 314 eventos únicos.
+- **Ticket360** — `/eventos/pesquisar` dá 404 e `/busca?q=` corta em 20. A
+  página `/cidade/<uf>/<slug>` traz a cidade inteira no JSON embutido
+  (`self.__next_f.push`, campo `events`), mesmo mostrando só 24 cards. Cidades
+  com página: `/sitemap/cidades.xml` (sem Franca nem Ribeirão em 12/2026; a
+  página delas responde 200 com "não encontrada").
+- **Uhuu** — a home traz o catálogo inteiro (193 eventos, 227 cards com
+  repetidos; chave `portal-card-event-<id>`). `/busca` está em Disallow no
+  robots.txt e, sem resultado, mostra o catálogo como sugestão.

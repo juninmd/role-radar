@@ -1,26 +1,23 @@
-import { inRegion, SEARCH_CITIES } from "../config/region.ts";
+import { inRegion } from "../config/region.ts";
 import { upsertEvent } from "../db.ts";
-import { pool } from "../pool.ts";
 import type { Parsed } from "./comum.ts";
 import { MAX_SOURCE_BODY, readCapped } from "./public-url.ts";
 
-// A busca da Uhuu é nacional e difusa (pedir "franca" devolve evento de Natal),
-// então o filtro real é a cidade que vem no card. Cada card carrega um bloco
-// gtag com os dados já estruturados — data, hora, local, cidade e preço — o que
-// é bem mais confiável que raspar o HTML visível.
-const BUSCA = "https://uhuu.com/busca?termo=";
+// A home da Uhuu traz o catálogo inteiro numa resposta (medido em 13/12/2026:
+// 193 eventos até 10/2027, em 227 cards com repetidos), sem paginação. A busca
+// (/busca?termo=) está em Disallow no robots.txt deles, pagina de 12 em 12 e,
+// sem resultado, mostra o catálogo como "sugestão": não se usa mais. O filtro
+// real é a cidade de cada card. Cada card carrega um bloco gtag com os dados
+// já estruturados — data, hora, local, cidade e preço.
+const HOME = "https://uhuu.com/";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-const TERMOS = SEARCH_CITIES;
 
 const campo = (bloco: string, chave: string) =>
   bloco.match(new RegExp(`${chave}:\\s*'([^']*)'`))?.[1]?.trim() || null;
 
-/** Extrai os eventos de uma busca da Uhuu. Exportada para homologar por cidade. */
-export async function scrapeUhuu(
-  termo: string,
-  today: string,
-): Promise<Parsed[]> {
-  const html = await fetch(BUSCA + encodeURIComponent(termo), {
+/** Extrai os eventos do catálogo da home da Uhuu, sem repetidos. */
+export async function scrapeUhuu(today: string): Promise<Parsed[]> {
+  const html = await fetch(HOME, {
     headers: { "user-agent": UA },
     signal: AbortSignal.timeout(20000),
   }).then((r) => {
@@ -29,7 +26,14 @@ export async function scrapeUhuu(
   });
 
   const out: Parsed[] = [];
+  const vistos = new Set<string>();
   for (const card of html.split('class="item card-evento"').slice(1)) {
+    // O mesmo evento aparece em várias vitrines da home.
+    const id = card.match(/portal-card-event-(\d+)/)?.[1];
+    if (id) {
+      if (vistos.has(id)) continue;
+      vistos.add(id);
+    }
     const gtag = card.match(/items:\s*\[\{([\s\S]*?)\}\]/)?.[1];
     if (!gtag) continue;
     const nome = campo(gtag, "item_name");
@@ -62,23 +66,18 @@ export async function scrapeUhuu(
 export async function syncUhuu(today: string): Promise<number> {
   let stored = 0;
   const vistos = new Set<string>();
-  const counts = await pool(TERMOS, 2, async (termo) => {
-    let n = 0;
-    try {
-      for (const ev of await scrapeUhuu(termo, today)) {
-        if (!inRegion(ev.city)) continue;
-        const chave = `${ev.title}|${ev.date}`;
-        if (vistos.has(chave)) continue;
-        vistos.add(chave);
-        upsertEvent(ev);
-        n++;
-      }
-    } catch (err) {
-      console.warn(`[uhuu] falhou ${termo}: ${err}`);
+  try {
+    for (const ev of await scrapeUhuu(today)) {
+      if (!inRegion(ev.city)) continue;
+      const chave = `${ev.title}|${ev.date}`;
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      upsertEvent(ev);
+      stored++;
     }
-    return n;
-  });
-  stored = counts.reduce((a, b) => a + b, 0);
+  } catch (err) {
+    console.warn(`[uhuu] falhou: ${err}`);
+  }
   console.log(`[uhuu] ${stored} eventos`);
   return stored;
 }
