@@ -3,6 +3,7 @@ import Parser from "rss-parser";
 import { env } from "./config/env.ts";
 import { topic } from "./config/topic.ts";
 import { insertItem } from "./db.ts";
+import { PAGINAS_SEGURANCA } from "./sources/comum.ts";
 import { fetchPublic, readCapped } from "./sources/public-url.ts";
 import {
   parseExtraFeeds,
@@ -73,6 +74,83 @@ const clean = (s?: string) => {
   return [...texto].slice(0, 500).join("");
 };
 
+/**
+ * Feed WordPress (/feed/, ?feed=rss2) pagina com ?paged=N. Google News devolve
+ * a busca inteira numa resposta só, e canal do Telegram não é RSS.
+ */
+export const paginavel = (url: string) =>
+  !url.startsWith(TELEGRAM_PREFIX) &&
+  !url.includes("news.google.com") &&
+  (/\/feed\/?(\?|$)/.test(url) || /[?&]feed=rss2?\b/.test(url));
+
+export function pageUrl(url: string, pagina: number): string {
+  if (pagina === 1) return url;
+  const u = new URL(url);
+  u.searchParams.set("paged", String(pagina));
+  return u.toString();
+}
+
+// Mesma régua do extract (publishedStale): matéria de mais de 45 dias não
+// anuncia rolê futuro, então não vale descer mais páginas atrás dela.
+const VELHA_MS = 45 * 86_400_000;
+
+interface FeedItem {
+  link?: string;
+  title?: string;
+  contentSnippet?: string;
+  content?: string;
+  isoDate?: string | null;
+  pubDate?: string | null;
+  [k: string]: unknown;
+}
+
+function storeItems(
+  items: FeedItem[],
+  source: string,
+  now: string,
+  vistos: Set<string>,
+): { added: number; fresh: number; todasVelhas: boolean } {
+  let added = 0;
+  let fresh = 0;
+  let velhas = 0;
+  for (const it of items) {
+    const link = it.link ?? "";
+    // Post de rede social (Bluesky) vem sem <title>: a 1ª linha do texto serve.
+    // "" não cai no fallback com ??: título vazio usa a 1ª linha do texto.
+    // Corta o fallback por ponto de código: não deixa um surrogate isolado.
+    const title =
+      it.title?.trim() ||
+      Array.from(it.contentSnippet?.split("\n")[0] ?? "")
+        .slice(0, 140)
+        .join("")
+        .trim();
+    const published = it.isoDate ?? it.pubDate ?? null;
+    const pub = published ? Date.parse(published) : Number.NaN;
+    if (Number.isFinite(pub) && Date.parse(now) - pub > VELHA_MS) velhas++;
+    if (!link || !title) continue;
+    const id = hash(link);
+    if (vistos.has(id)) continue;
+    vistos.add(id);
+    fresh++;
+    const isNew = insertItem({
+      id,
+      title,
+      link,
+      source,
+      summary: clean(it.contentSnippet ?? it.content),
+      published,
+      image: itemImage(it),
+      fetched_at: now,
+    });
+    if (isNew) added++;
+  }
+  return {
+    added,
+    fresh,
+    todasVelhas: items.length > 0 && velhas === items.length,
+  };
+}
+
 /** Fetch every configured feed, store new items. Returns count of new items. */
 export async function ingest(): Promise<number> {
   let added = 0;
@@ -81,32 +159,35 @@ export async function ingest(): Promise<number> {
   const results = await Promise.allSettled(
     [...topic.feeds, ...parseExtraFeeds(env.extraFeeds)].map(async (feed) => {
       try {
-        const parsed = await fetchFeed(feed.url);
-        const items = (parsed.items ?? []).slice(0, env.maxItemsPerFeed);
         let feedAdded = 0;
-        for (const it of items) {
-          const link = it.link ?? "";
-          // Post de rede social (Bluesky) vem sem <title>: a 1ª linha do texto serve.
-          // "" não cai no fallback com ??: título vazio usa a 1ª linha do texto.
-          // Corta o fallback por ponto de código: não deixa um surrogate isolado.
-          const title =
-            it.title?.trim() ||
-            Array.from(it.contentSnippet?.split("\n")[0] ?? "")
-              .slice(0, 140)
-              .join("")
-              .trim();
-          if (!link || !title) continue;
-          const isNew = insertItem({
-            id: hash(link),
-            title,
-            link,
-            source: feed.name,
-            summary: clean(it.contentSnippet ?? it.content),
-            published: it.isoDate ?? it.pubDate ?? null,
-            image: itemImage(it as unknown as Record<string, unknown>),
-            fetched_at: now,
-          });
-          if (isNew) feedAdded++;
+        const vistos = new Set<string>();
+        for (let pagina = 1; pagina <= PAGINAS_SEGURANCA; pagina++) {
+          let parsed: Awaited<ReturnType<typeof fetchFeed>>;
+          try {
+            parsed = await fetchFeed(pageUrl(feed.url, pagina));
+          } catch (err) {
+            if (pagina === 1) throw err;
+            console.warn(`  ! ${feed.name} página ${pagina}: ${err}`);
+            break;
+          }
+          const items = parsed.items ?? [];
+          const limitados = env.maxItemsPerFeed
+            ? items.slice(0, env.maxItemsPerFeed)
+            : items;
+          const r = storeItems(limitados as FeedItem[], feed.name, now, vistos);
+          feedAdded += r.added;
+          // Só busca a página seguinte quando a página inteira era nova: aí
+          // pode ter saído mais coisa desde a última rodada do que cabe numa
+          // página. Item já conhecido, página repetida, matéria velha ou
+          // feed sem paginação (Google News, Telegram) encerram.
+          if (
+            !paginavel(feed.url) ||
+            !limitados.length ||
+            r.fresh < limitados.length ||
+            r.added < r.fresh ||
+            r.todasVelhas
+          )
+            break;
         }
         return { name: feed.name, feedAdded };
       } catch (err) {

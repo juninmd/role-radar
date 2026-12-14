@@ -26,7 +26,7 @@ Este documento cataloga de forma exaustiva todas as fontes de eventos pesquisada
 | **Franca Shopping** | `https://francashopping.com.br/eventos/` | Franca | Exposições, parques, circo e temporadas longas. |
 | **Sesc SP** | `https://www.sescsp.org.br/wp-json/wp/v1/atividades/filter?local={id}` | Franca (1005) e RP (35) | API oficial do Sesc com gratuidade, datas, locais e ingressos. |
 | **Ingresso.com** | API de catálogo/cinema | Franca (Moviecom Franca Shopping) | Sessões diárias de cinema, trailers, sinopses e pôsteres em alta definição. |
-| **Fever** | `https://feverup.com/en/ribeirao-preto/{candlelight,music-events}` + `/m/{id}/en` | Ribeirão Preto | Lista só dá o link; data, local e menor preço vêm do JSON-LD `Event` de cada página (~1 MB cada, teto de 14). Concertos à luz de vela no Teatro Minaz/USP. Outras cidades da região dão 404. |
+| **Fever** | `https://feverup.com/en/ribeirao-preto/{candlelight,music-events}` + `/m/{id}/en` | Ribeirão Preto | Lista só dá o link; data, local e menor preço vêm do JSON-LD `Event` de cada página (~1 MB cada, todas lidas). Concertos à luz de vela no Teatro Minaz/USP. Outras cidades da região dão 404. |
 | **BolaShow (Bluesky)** | `https://bsky.app/profile/andrebolashow.bsky.social/rss` | Ribeirão Preto, Franca | Única rede social com feed público sem login. Guia de shows de Campinas/interior; posts `ARTISTA 🗓️ data 📌 Local - Cidade` e resumo diário `• ARTISTA | Cidade`. ~1–2 shows/semana da região; Sesc é descartado (já vem de `sesc.ts`). |
 | **Franca Basquete** | Raspagem do calendário NBB/CBB | Franca (Pedrocão) | Filtra apenas mando de quadra no Ginásio Pedrocão. |
 

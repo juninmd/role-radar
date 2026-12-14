@@ -154,7 +154,7 @@ Copie `.env.example` para `.env` (o Bun carrega sozinho). Todas as variáveis s�
 | `CRON_INGESTION` / `CRON_DIGEST` | `*/30 * * * *` / `0 11 * * *` | agendas do `--loop` (UTC; 11h UTC = 8h BRT) |
 | `DB_PATH` | `./data/store.db` | arquivo SQLite |
 | `PORT` | `3000` | porta do dashboard |
-| `MAX_ITEMS_PER_FEED` | `20` | itens lidos por feed |
+| `MAX_ITEMS_PER_FEED` | `0` | itens lidos por página de feed (0 = todos; feed WordPress desce para as páginas seguintes enquanto tudo for novo) |
 | `DIGEST_MAX_ITEMS` | `120` | teto de itens enviados à IA por digest |
 | `FEED_TIMEOUT_MS` / `AI_TIMEOUT_MS` | `12000` / `60000` | timeouts de feed e de IA |
 | `AI_MAX_TOKENS` | `4096` | teto de tokens de saída por chamada |

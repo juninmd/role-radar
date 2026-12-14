@@ -11,7 +11,6 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 const MAX_PAGE = 5_000_000;
 // Teto de requisições de detalhe por execução (local/horário só existem lá).
 // Com o pool o custo é ~10 rodadas, então cabe mais fundo na lista da home.
-const MAX_DETAILS = 40;
 
 const decode = (s: string) =>
   s
@@ -161,7 +160,8 @@ export async function syncDuoticket(today: string): Promise<number> {
     }
 
     // Detalhes em pool: 25 páginas em série eram o trecho mais lento do digest.
-    await pool(found.slice(0, MAX_DETAILS), 4, async (ev) => {
+    // Todos os eventos da região: o teto antigo (40) descartava o resto.
+    await pool(found, 4, async (ev) => {
       const {
         title = null,
         venue = null,
@@ -184,10 +184,6 @@ export async function syncDuoticket(today: string): Promise<number> {
       });
       stored++;
     });
-    if (found.length > MAX_DETAILS)
-      console.warn(
-        `[duoticket] ${found.length - MAX_DETAILS} evento(s) além do teto de ${MAX_DETAILS}`,
-      );
   } catch (err) {
     console.warn(`[duoticket] falhou: ${err}`);
   }

@@ -9,8 +9,7 @@ import { MAX_SOURCE_BODY, readCapped } from "./public-url.ts";
 // inteiro (~750 cards) mas o card só tem o nome do local, não a cidade.
 const SITE = "https://www.clubedoingresso.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-// Detalhe aberto por rodada: só candidatos que citam uma cidade da região.
-const MAX_DETAIL = 25;
+// Detalhe aberto por rodada: todos os candidatos que citam cidade da região.
 
 interface Card {
   path: string;
@@ -102,8 +101,10 @@ export async function syncClubeDoIngresso(today: string): Promise<number> {
     const cards = parseClubeHome(await get(`${SITE}/`));
     const vistos = new Set<string>();
     const alvos = cards
-      .filter((c) => citaRegiao(c) && !vistos.has(c.path) && vistos.add(c.path))
-      .slice(0, MAX_DETAIL);
+      // Todos os cards da região, sem teto: o antigo (25) perdia evento.
+      .filter(
+        (c) => citaRegiao(c) && !vistos.has(c.path) && vistos.add(c.path),
+      );
     const paginas = await pool(alvos, 4, (c) =>
       get(`${SITE}${c.path}`).catch(() => null),
     );

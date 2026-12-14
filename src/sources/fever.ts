@@ -11,8 +11,8 @@ const LISTAS = ["candlelight", "music-events"].map(
   (c) => `${BASE}/en/ribeirao-preto/${c}`,
 );
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-// Cada página de evento pesa ~1 MB: o teto evita uma rodada de dezenas de MB.
-const MAX_EVENTOS = 14;
+// Cada página de evento pesa ~1 MB, mas todas são lidas: o teto antigo de 14
+// deixava concerto de fora. A concorrência baixa segura o pico de memória.
 const CONCORRENCIA = 3;
 
 interface LdEvent {
@@ -71,14 +71,14 @@ export async function syncFever(today: string): Promise<number> {
         ? [[...r.value.matchAll(/feverup\.com\/m\/(\d+)\//g)].map((m) => m[1])]
         : [],
     );
-    // Intercala as listas: o teto não pode deixar uma delas sem vaga.
+    // Intercala as listas (ordem de leitura; não há mais teto).
     const intercalado = Array.from(
       { length: Math.max(...porLista.map((l) => l.length)) },
       (_, i) => porLista.map((l) => l[i]),
     )
       .flat()
       .filter((id): id is string => Boolean(id));
-    const ids = [...new Set(intercalado)].slice(0, MAX_EVENTOS);
+    const ids = [...new Set(intercalado)];
 
     await pool(ids, CONCORRENCIA, async (id) => {
       try {

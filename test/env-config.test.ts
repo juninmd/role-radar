@@ -19,7 +19,7 @@ test("limite numérico negativo cai no padrão", async () => {
   try {
     const caminho: string = "../src/config/env.ts?max-neg";
     const { env } = await import(caminho);
-    expect(env.maxItemsPerFeed).toBe(20);
+    expect(env.maxItemsPerFeed).toBe(0);
   } finally {
     delete process.env.MAX_ITEMS_PER_FEED;
   }
