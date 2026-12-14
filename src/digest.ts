@@ -36,7 +36,7 @@ import { syncBilheteriaDigital } from "./sources/bilheteriadigital.ts";
 import { syncBilheteriaExpress } from "./sources/bilheteriaexpress.ts";
 import { syncBlueticket } from "./sources/blueticket.ts";
 import { syncBolaShow } from "./sources/bolashow.ts";
-import { nowPlaying } from "./sources/cinema.ts";
+import { nowPlaying, splitPresale } from "./sources/cinema.ts";
 import { climaDoEvento, previsoes } from "./sources/clima.ts";
 import { syncClubeDoIngresso } from "./sources/clubedoingresso.ts";
 import { syncCorridasBr } from "./sources/corridasbr.ts";
@@ -605,19 +605,31 @@ export async function digest(): Promise<void> {
   if (cinema.length) saveSnapshot("cinema", cinema);
   for (const day of cinema) {
     const header = `🎬 *Em cartaz hoje — ${mdSafe(day.cinema)}*`;
-    const posters = day.movies
+    // Pré-venda vem na mesma lista da Ingresso.com, mas não passa hoje.
+    const { playing, presale } = splitPresale(day.movies, today);
+    const posters = playing
       .map((m) => m.poster)
       .filter((p): p is string => Boolean(p));
-    const lines = day.movies.map((m) => {
+    const line = (m: (typeof day.movies)[number]) => {
       const tag = movieTag(m);
       return `• *${mdSafe(m.title)}*${tag ? ` — ${tag}` : ""}\n  ${movieBits(m, today)}`;
-    });
+    };
+    const ficha = [
+      playing.length ? playing.map(line).join("\n\n") : null,
+      presale.length
+        ? `🎟️ *Pré-venda (ainda não estreou)*\n\n${presale.map(line).join("\n\n")}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
     await oncePerDay(today, `cinema:${day.cinema}`, async () => {
       // Legenda de álbum é cortada em ~1000 chars: os pôsteres levam só o
       // título e a ficha completa (estreia, trailer) vai na mensagem seguinte.
-      const album = await sendTelegramAlbum(header, posters);
-      const ficha = await sendTelegram(`${header}\n\n${lines.join("\n\n")}`);
-      return album && ficha;
+      const album = posters.length
+        ? await sendTelegramAlbum(header, posters)
+        : true;
+      const sent = await sendTelegram(`${header}\n\n${ficha}`);
+      return album && sent;
     });
   }
 

@@ -28,36 +28,51 @@ export function toItems(cat) {
     description: e.description ?? null,
     mapsUrl: null,
   }));
+  // "Estreia: X" que a fonte de estreias já gravou como evento: o cartão do
+  // filme (com cinema e pôster) dobraria o mesmo filme no mesmo dia.
+  const estreias = new Set(
+    events
+      .filter((e) => /^estreia:/i.test(e.title ?? ""))
+      .map((e) => `${slug(e.title.replace(/^estreia:\s*/i, ""))}|${e.date}`),
+  );
   const films = (cat.cinema?.days ?? []).flatMap((d) =>
-    d.movies.map((m) => ({
-      // Mesmo título em dois cinemas ou cidades não pode compartilhar id.
-      id: `film-${slug(m.title)}-${slug(d.cinema)}-${slug(d.city)}`,
-      kind: "filme",
-      title: m.title,
-      category: "cinema",
-      date: cat.today,
-      time: null,
-      venue: d.cinema,
-      city: d.city,
-      price: null,
-      priceMin: null,
-      pin: d.pin,
-      link: m.link,
-      image: m.poster,
-      trailer: m.trailer,
-      description: [
-        m.genre,
-        m.rating && `classificação ${m.rating}`,
-        m.duration,
-        m.premiere &&
-          (m.premiere > cat.today
-            ? `estreia ${m.premiere.split("-").reverse().join("/")}`
-            : null),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      mapsUrl: null,
-    })),
+    d.movies.flatMap((m) => {
+      // A Ingresso.com lista filmes em pré-venda junto do cartaz: eles vão
+      // para o dia da estreia, nunca para hoje.
+      const presale = Boolean(m.premiere && m.premiere > cat.today);
+      const date = presale ? m.premiere : cat.today;
+      if (presale && estreias.has(`${slug(m.title)}|${date}`)) return [];
+      return [
+        {
+          // Mesmo título em dois cinemas ou cidades não pode compartilhar id.
+          id: `film-${slug(m.title)}-${slug(d.cinema)}-${slug(d.city)}`,
+          kind: "filme",
+          title: m.title,
+          category: "cinema",
+          date,
+          time: null,
+          venue: d.cinema,
+          city: d.city,
+          price: null,
+          priceMin: null,
+          pin: d.pin,
+          link: m.link,
+          image: m.poster,
+          trailer: m.trailer,
+          presale,
+          description: [
+            presale &&
+              `pré-venda · estreia ${m.premiere.split("-").reverse().join("/")}`,
+            m.genre,
+            m.rating && `classificação ${m.rating}`,
+            m.duration,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          mapsUrl: null,
+        },
+      ];
+    }),
   );
   const spots = cat.spots.map((sp) => ({
     id: sp.id,
