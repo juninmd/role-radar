@@ -52,6 +52,22 @@
   font-size: 0.85rem;
   line-height: 1.5;
 }
+/* "Outra data": o input de data cobre o botão, invisível, e abre o calendário nativo. */
+.daypill.pick {
+  position: relative;
+}
+.daypill.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.daypill.pick:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 
 /* ── Botões segmentados (formato da lista, modo do Me decide) ── */
 .seg {

@@ -32,6 +32,7 @@ import {
   humanDay,
   mdSafe,
 } from "./digest.ts";
+import { parseDataBr } from "./sources/comum.ts";
 import { sendTelegramTo } from "./telegram.ts";
 import { categorize } from "./web/classify.ts";
 
@@ -76,6 +77,41 @@ export function filterEventForChat(ev: Event, prefs: ChatPreferences): boolean {
 export interface BotResponse {
   text: string;
   buttons?: { text: string; url: string }[][];
+}
+
+/**
+ * Data pedida no /dia: "31/12", "31/12/2026", "2026-12-31", "25 de janeiro"
+ * ou o nome da data ("réveillon", "ano novo", "natal"). Sem ano, a próxima
+ * ocorrência a partir de hoje. null = não entendeu.
+ */
+export function parseDiaArg(arg: string, today: string): string | null {
+  const t = norm(arg).trim();
+  if (!t) return null;
+  const nomes: Record<string, string> = {
+    reveillon: "31/12",
+    "ano novo": "31/12",
+    virada: "31/12",
+    "virada do ano": "31/12",
+    natal: "25/12",
+    "vespera de natal": "24/12",
+  };
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null;
+  if (iso) return iso >= today ? iso : null;
+  const quando = parseDataBr(nomes[t] ?? arg, today);
+  return quando && quando.date >= today ? quando.date : null;
+}
+
+/** Bloco "📆 dia + uma linha por rolê", o mesmo do /semana. */
+function agendaBlock(date: string, evs: Event[]): string {
+  const rows = evs.map((ev) => {
+    const where = [ev.venue, ev.city].filter(Boolean).join(", ");
+    const bits = [ev.time, where, ev.price]
+      .filter(Boolean)
+      .map((s) => mdSafe(String(s)))
+      .join(" · ");
+    return `• ${agendaTitle(ev)}${bits ? `\n  ${bits}` : ""}`;
+  });
+  return `📆 *${humanDay(date)}*\n${rows.join("\n")}`;
 }
 
 export function handleCommand(
@@ -185,6 +221,7 @@ export function handleCommand(
         "",
         "/hoje — Lista os rolês confirmados de hoje",
         "/semana — Agenda dos próximos 7 dias",
+        "/dia 31/12 — Rolês de qualquer data futura (também /dia réveillon)",
         "/categoria show|teatro|cinema|comedia|infantil|esporte|festa|gastronomia|cultura|outros|todas — Filtra por categoria",
         "/silenciar <cidade> — Alterna o silenciamento de uma cidade",
         "/lembretes — Rolês que vou te lembrar na véspera",
@@ -230,21 +267,38 @@ export function handleCommand(
         const dia = ev.date < from ? from : ev.date;
         byDay.set(dia, [...(byDay.get(dia) ?? []), ev]);
       }
-      const blocks = [...byDay.entries()].map(([date, evs]) => {
-        const rows = evs.map((ev) => {
-          const where = [ev.venue, ev.city].filter(Boolean).join(", ");
-          const bits = [ev.time, where, ev.price]
-            .filter(Boolean)
-            .map((s) => mdSafe(String(s)))
-            .join(" · ");
-          const title = agendaTitle(ev);
-          return `• ${title}${bits ? `\n  ${bits}` : ""}`;
-        });
-        return `📆 *${humanDay(date)}*\n${rows.join("\n")}`;
-      });
+      const blocks = [...byDay.entries()].map(([date, evs]) =>
+        agendaBlock(date, evs),
+      );
       return [
         {
           text: `${topic.emoji} *Agenda — próximos 7 dias*\n\n${blocks.join("\n\n")}`,
+        },
+      ];
+    }
+
+    case "dia":
+    case "data": {
+      // Qualquer data futura: /semana só olha 7 dias e o réveillon ficava de fora.
+      const dia = parseDiaArg(cmd.args.join(" "), nowIso);
+      if (!dia)
+        return [
+          {
+            text: "📅 Diga a data: /dia 31/12, /dia 25 de janeiro ou /dia réveillon (só datas de hoje em diante).",
+          },
+        ];
+      const filtered = eventsOn(dia).filter((ev) =>
+        filterEventForChat(ev, prefs),
+      );
+      if (!filtered.length)
+        return [
+          {
+            text: `📆 *Nenhum evento em ${humanDay(dia)} por enquanto*${prefs.silenced_cities.length || prefs.filter_categories.length ? " com seus filtros ativos." : "."} Rolê de data distante costuma ser anunciado aos poucos: /alerta avisa quando aparecer.`,
+          },
+        ];
+      return [
+        {
+          text: `${topic.emoji} *Agenda — ${humanDay(dia)}*\n\n${agendaBlock(dia, filtered)}`,
         },
       ];
     }
