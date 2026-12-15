@@ -18,6 +18,7 @@ import {
   VIEWS,
 } from "./state.js";
 import { h, store, toast } from "./util.js";
+import { openVenue } from "./venue.js";
 import { resetDuel } from "./views/duel.js";
 import { dayStrip, renderExplore } from "./views/explore.js";
 import { renderMap } from "./views/map.js";
@@ -318,6 +319,10 @@ $("toggle-filters").addEventListener("click", () => {
 const itemFromPath = /^\/e\/([a-f0-9]{8,64})\/?$/i.exec(location.pathname)?.[1];
 // /l/<código> é a lista que alguém mandou para o grupo: abre para votar.
 const listFromPath = /^\/l\/([a-z0-9]{8})\/?$/.exec(location.pathname)?.[1];
+// /local/<slug> é a página de um lugar: todos os rolês marcados lá.
+const venueFromPath = /^\/local\/([a-z0-9-]{1,80})\/?$/.exec(
+  location.pathname,
+)?.[1];
 const itemFromHash =
   itemFromPath ?? new URLSearchParams(location.hash.slice(1)).get("item");
 readHash();
@@ -331,6 +336,7 @@ if (itemFromHash) {
   else if (itemFromPath) history.replaceState(null, "", `/${location.hash}`);
 }
 if (listFromPath) openList(listFromPath);
+if (venueFromPath) openVenue(venueFromPath);
 // O CronJob atualiza o banco 1x/dia; aba aberta pega a novidade sozinha.
 setInterval(() => {
   if (document.visibilityState === "visible") load();

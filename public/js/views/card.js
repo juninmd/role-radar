@@ -36,6 +36,7 @@ export function card(it, { compact = false, onPick = null } = {}) {
         "aria-label": `${onPick ? "Escolher" : "Detalhes de"} ${it.title}, ${[
           st?.badge.replace(/^\S+ /, "").toLowerCase(),
           it.isNew && "novo no radar",
+          it.priceUpFrom && "preço subiu nos últimos dias",
           it.date ? humanDay(it.date, today) : "sempre aberto",
           it.time,
           it.city,
@@ -67,6 +68,16 @@ export function card(it, { compact = false, onPick = null } = {}) {
           "div",
           { class: "badges" },
           st ? h("span", { class: `badge ${st.cls}` }, st.badge) : null,
+          it.priceUpFrom && !st
+            ? h(
+                "span",
+                {
+                  class: "badge last",
+                  title: "O preço subiu nos últimos dias",
+                },
+                "↑ PREÇO SUBIU",
+              )
+            : null,
           it.daysAhead === 0 ? h("span", { class: "badge hot" }, "HOJE") : null,
           it.isNew ? h("span", { class: "badge new" }, "NOVO") : null,
           it.priceMin === 0

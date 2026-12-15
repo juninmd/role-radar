@@ -62,9 +62,11 @@ Dois modos: **Sorteio** (quiz de com quem, vibe, quando, orçamento e distância
 
 No detalhe de um evento aparecem o horário de término, o endereço e a classificação etária (quando a bilheteria informa), a previsão do tempo do dia (Open-Meteo, gravada pelo digest) e, quando o local tem endereço, os bares, restaurantes e cafés dos lugares fixos a até 1,5 km (**Antes do rolê, perto dali**). Com uma busca, cidade ou vibe escolhida, o botão **🔔 Me avisa quando tiver** abre o bot com o alerta pronto.
 
+Quando o mesmo rolê está à venda em mais de uma bilheteria, o detalhe mostra **🎟️ Onde comprar**, com o preço de cada uma e a mais barata em destaque; o botão de ingressos e o preço do card vêm sempre da mesma bilheteria. Se o preço sobe mais de 10% na mesma bilheteria (virada de lote), o card ganha **↑ PREÇO SUBIU** por 3 dias. No fim do detalhe, **Também pode curtir** sugere até 3 rolês da mesma categoria nos próximos 14 dias, à venda, primeiro do mesmo lugar; num rolê esgotado ou cancelado, essas alternativas aparecem no topo. Tocar no nome do lugar abre a página dele (`/local/<nome-cidade>`), com tudo o que vai rolar lá, como chegar e o alerta do bot com o local preenchido.
+
 Com favoritos salvos, **📨 Mandar para a galera** cria uma lista com link próprio (`/l/<código>`): cada amigo toca no que topa, sem conta, e todo mundo vê a contagem. A lista some quando o último rolê dela passa.
 
-**Rotas:** `/` (app), `/e/<id>` (link próprio do evento: a prévia do WhatsApp mostra capa, data e local), `/l/<código>` (lista para votar; API em `/api/listas`), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health` e `/status?chave=<STATUS_KEY>` (painel interno com a saúde das fontes; `/api/status` em JSON).
+**Rotas:** `/` (app), `/e/<id>` (link próprio do evento: a prévia do WhatsApp mostra capa, data e local), `/l/<código>` (lista para votar; API em `/api/listas`), `/local/<slug>` (página do lugar, com prévia própria no WhatsApp), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health` e `/status?chave=<STATUS_KEY>` (painel interno com a saúde das fontes; `/api/status` em JSON).
 
 > Os prints usam dados de exemplo gerados localmente.
 
@@ -76,6 +78,7 @@ No modo `--loop` (`bun start`), o bot faz long polling para os chats de `TELEGRA
 |---|---|
 | `/hoje` | eventos do dia, com os filtros do chat |
 | `/semana` | agenda dos próximos 7 dias |
+| `/fds` | sexta, sábado e domingo separados, com o tempo de cada dia (também sai sozinho no digest de quinta) |
 | `/dia 31/12` | rolês de qualquer data futura (aceita `25 de janeiro`, `réveillon`, `natal`) |
 | `/categoria show\|teatro\|cinema\|…\|todas` | escolhe as categorias |
 | `/silenciar <cidade>` | liga/desliga uma cidade |
@@ -84,7 +87,7 @@ No modo `--loop` (`bun start`), o bot faz long polling para os chats de `TELEGRA
 | `/alertas` | buscas salvas (`/desalertar <n>` apaga) |
 | `/ajuda` | comandos e preferências salvas |
 
-No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lembrete pronto (precisa de `TELEGRAM_BOT_USERNAME`). A cada digest o bot relê a página dos rolês com lembrete e avisa na hora se ele esgotou, está nos últimos ingressos, foi adiado ou cancelado (cancelado sai dos lembretes e não manda o "É amanhã!"). O digest diário também avisa quando uma fonte que trazia eventos fica dois dias seguidos sem nenhum.
+No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lembrete pronto (precisa de `TELEGRAM_BOT_USERNAME`). A cada digest o bot relê a página dos rolês com lembrete e avisa na hora se ele esgotou, está nos últimos ingressos, foi adiado ou cancelado (cancelado sai dos lembretes e não manda o "É amanhã!"). Também avisa quando o ingresso de um rolê lembrado sobe de preço na mesma bilheteria, dizendo onde ainda está mais barato. O digest diário também avisa quando uma fonte que trazia eventos fica dois dias seguidos sem nenhum.
 
 ## Fontes
 

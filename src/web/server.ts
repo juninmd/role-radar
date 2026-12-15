@@ -10,7 +10,12 @@ import {
   type ListView,
   vote,
 } from "../lists.ts";
-import { buildCatalog, type Catalog, type CatalogEvent } from "./catalog.ts";
+import {
+  buildCatalog,
+  type Catalog,
+  type CatalogEvent,
+  venueSlug,
+} from "./catalog.ts";
 import { buildIcs } from "./ics.ts";
 import { buildStatus, renderStatus } from "./status.ts";
 
@@ -212,6 +217,51 @@ export function listPage(
     );
 }
 
+/**
+ * index.html com as metas og: de um local (/local/<slug>): "Teatro Exemplo ·
+ * Ribeirão Preto", quantos rolês e os primeiros títulos, com a capa do
+ * primeiro que tiver imagem. Local sem rolê marcado abre o app normal.
+ */
+export function venuePage(
+  html: string,
+  slug: string,
+  events: CatalogEvent[],
+  origin: string,
+): string {
+  const evs = events
+    .filter((e) => e.venue && venueSlug(e.venue, e.city) === slug)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!evs.length) return html;
+  const first = evs[0];
+  const title = [first.venue, first.city].filter(Boolean).join(" · ");
+  const desc = `${evs.length} ${evs.length === 1 ? "rolê marcado" : "rolês marcados"}: ${evs
+    .slice(0, 3)
+    .map((e) => `${e.title} (${shortWhen({ date: e.date, time: null })})`)
+    .join(", ")}${evs.length > 3 ? ` e mais ${evs.length - 3}` : ""}.`;
+  const fake: CatalogEvent = {
+    ...first,
+    id: "",
+    title,
+    image: evs.find((e) => e.image)?.image ?? null,
+  };
+  const set = (re: RegExp, value: string) => (h: string) =>
+    h.replace(re, (_, a: string, b: string) => `${a}${escAttr(value)}${b}`);
+  return [
+    set(/(<meta property="og:title" content=")[^"]*(")/, title),
+    set(/(<meta property="og:description" content=")[^"]*(")/, desc),
+    set(/(<meta name="description" content=")[^"]*(")/, desc),
+    set(
+      /(<meta property="og:url" content=")[^"]*(")/,
+      `${origin}/local/${slug}`,
+    ),
+  ]
+    .reduce((h, f) => f(h), eventPage(html, fake, origin))
+    .replace(
+      /<title>[^<]*<\/title>/,
+      () => `<title>${escAttr(title)} — Rolê Radar</title>`,
+    );
+}
+
 /** Corpo JSON pequeno de um POST, ou null se não for JSON ou passar do teto. */
 async function readJson(req: Request, max = 4096): Promise<unknown> {
   const len = Number(req.headers.get("content-length") ?? 0);
@@ -398,6 +448,23 @@ export function createHandler(
       // Evento que já passou abre o app normal (status 200): o link não quebra.
       const body = new TextEncoder().encode(
         ev ? eventPage(html, ev, origin) : html,
+      );
+      return send(req, body, new Uint8Array(Bun.gzipSync(body)), {
+        ...SECURITY_HEADERS,
+        "content-type": "text/html;charset=utf-8",
+        "cache-control": "no-cache",
+      });
+    }
+    if (pathname.startsWith("/local/")) {
+      const index = files.get("/index.html");
+      if (!index) return new Response("não encontrado", { status: 404 });
+      const origin = publicOrigin(req);
+      const html = new TextDecoder().decode(page(index, origin).raw);
+      const slug = pathname.slice(7).replace(/\/$/, "");
+      const body = new TextEncoder().encode(
+        /^[a-z0-9-]{1,80}$/.test(slug)
+          ? venuePage(html, slug, current().catalog.events, origin)
+          : html,
       );
       return send(req, body, new Uint8Array(Bun.gzipSync(body)), {
         ...SECURITY_HEADERS,

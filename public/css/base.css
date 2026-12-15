@@ -25,6 +25,7 @@
   --label: #d6dbff;
   --popup: rgb(13 17 48 / 0.92);
   --free-text: var(--free);
+  --warn-text: #ffc35c;
 }
 
 /* Tema claro: theme.js põe data-theme no <html> antes do primeiro paint. */
@@ -46,6 +47,7 @@
   --label: #2c3260;
   --popup: rgb(255 255 255 / 0.96);
   --free-text: #11743f;
+  --warn-text: #8a5300;
 }
 
 * {

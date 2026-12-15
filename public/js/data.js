@@ -316,3 +316,76 @@ export function alertPayload(f) {
   }
   return `alerta_${out}`.length <= 64 ? `alerta_${out}` : null;
 }
+
+/**
+ * Slug do local para o link /local/<slug>: "Teatro Exemplo" em "Ribeirão
+ * Preto" vira "teatro-exemplo-ribeirao-preto". Igual ao `venueSlug` do
+ * servidor (src/web/catalog.ts): os dois lados acham o mesmo lugar.
+ */
+export function venueSlug(venue, city) {
+  return [venue, city]
+    .filter(Boolean)
+    .join(" ")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+/** Rolês (eventos e filmes) de um local, por data. Lugar fixo não entra. */
+export function venueItems(items, slug) {
+  return items
+    .filter(
+      (it) =>
+        it.kind !== "lugar" &&
+        it.venue &&
+        it.date &&
+        venueSlug(it.venue, it.city) === slug,
+    )
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.time ?? "99").localeCompare(b.time ?? "99"),
+    );
+}
+
+/** Até quantos dias à frente um "parecido" ainda serve de alternativa. */
+export const SIMILAR_DAYS = 14;
+
+/**
+ * "Também pode curtir": até `n` eventos da mesma categoria nos próximos 14
+ * dias, à venda (sem esgotado nem cancelado), primeiro do mesmo local, depois
+ * da mesma cidade, depois o resto; no empate, a data mais próxima.
+ */
+export function similarItems(it, items, today, n = 3) {
+  if (it.kind !== "evento" || !it.category) return [];
+  const ate = addDays(today, SIMILAR_DAYS);
+  const sameVenue = (x) =>
+    it.venue &&
+    x.venue &&
+    venueSlug(x.venue, x.city) === venueSlug(it.venue, it.city);
+  const rank = (x) => (sameVenue(x) ? 0 : x.city && x.city === it.city ? 1 : 2);
+  return items
+    .filter(
+      (x) =>
+        x.kind === "evento" &&
+        x.id !== it.id &&
+        x.title !== it.title &&
+        x.category === it.category &&
+        x.date &&
+        x.date >= today &&
+        x.date <= ate &&
+        x.status !== "esgotado" &&
+        x.status !== "cancelado",
+    )
+    .map((x) => ({ it: x, why: rank(x) }))
+    .sort(
+      (a, b) =>
+        a.why - b.why ||
+        a.it.date.localeCompare(b.it.date) ||
+        (a.it.time ?? "99").localeCompare(b.it.time ?? "99"),
+    )
+    .slice(0, n);
+}

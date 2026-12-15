@@ -1,3 +1,4 @@
+import { similarItems, venueSlug } from "./data.js";
 import { state, toggleFav } from "./state.js";
 import {
   CATS,
@@ -17,6 +18,7 @@ import {
   safeUrl,
   toast,
 } from "./util.js";
+import { openVenue } from "./venue.js";
 
 let lastFocus = null;
 let current = null;
@@ -132,6 +134,7 @@ export function openDetail(it, { keepFocus = false } = {}) {
     ? `${humanDay(it.date, state.catalog.today)}${it.endDate ? ` até ${humanDay(it.endDate, state.catalog.today)}` : ""}${it.time ? ` às ${it.time}${ate}` : ""} (${relDays(it.date, state.catalog.today)})`
     : "Sempre aberto — é só chegar";
   const st = STATUS[it.status];
+  const soldOut = it.status === "esgotado" || it.status === "cancelado";
   const idade = fmtAge(it.ageRating);
 
   const close = h(
@@ -198,6 +201,8 @@ export function openDetail(it, { keepFocus = false } = {}) {
       st
         ? h("p", { class: `status-note ${st.cls}`, role: "note" }, st.note)
         : null,
+      // Esgotado ou cancelado: as alternativas vêm antes de tudo.
+      soldOut ? similarBlock(it) : null,
       h("h2", { id: "drawer-title" }, it.title),
       h(
         "dl",
@@ -207,7 +212,22 @@ export function openDetail(it, { keepFocus = false } = {}) {
         it.venue || it.city
           ? [
               h("dt", {}, "📍 Onde"),
-              h("dd", {}, [it.venue, it.city].filter(Boolean).join(" · ")),
+              h(
+                "dd",
+                {},
+                it.venue && it.kind !== "lugar"
+                  ? h(
+                      "button",
+                      {
+                        type: "button",
+                        class: "link-btn",
+                        title: "Ver tudo o que vai rolar nesse lugar",
+                        onclick: () => openVenue(venueSlug(it.venue, it.city)),
+                      },
+                      `${[it.venue, it.city].filter(Boolean).join(" · ")} ›`,
+                    )
+                  : [it.venue, it.city].filter(Boolean).join(" · "),
+              ),
             ]
           : null,
         it.address
@@ -225,7 +245,21 @@ export function openDetail(it, { keepFocus = false } = {}) {
             ]
           : null,
         fmtPrice(it)
-          ? [h("dt", {}, "💰 Preço"), h("dd", {}, fmtPrice(it))]
+          ? [
+              h("dt", {}, "💰 Preço"),
+              h(
+                "dd",
+                {},
+                fmtPrice(it),
+                it.priceUpFrom
+                  ? h(
+                      "span",
+                      { class: "up-note" },
+                      ` ↑ subiu de ${fmtMoney(it.priceUpFrom)}`,
+                    )
+                  : null,
+              ),
+            ]
           : null,
         it.weather
           ? [
@@ -246,7 +280,9 @@ export function openDetail(it, { keepFocus = false } = {}) {
           )
         : null,
       it.description ? h("p", { class: "desc" }, it.description) : null,
+      offersBlock(it),
       nearBlock(it),
+      soldOut ? null : similarBlock(it),
       h(
         "div",
         { class: "actions" },
@@ -315,6 +351,98 @@ export function openSheet(children) {
   return drawer;
 }
 
+const fmtMoney = (n) =>
+  n === 0
+    ? "grátis"
+    : `R$ ${Number.isInteger(n) ? n : n.toFixed(2).replace(".", ",")}`;
+
+/** "Onde comprar": cada bilheteria com o seu preço, a mais barata primeiro. */
+function offersBlock(it) {
+  const offers = (it.offers ?? []).filter((o) => safeUrl(o.link));
+  if (offers.length < 2) return null;
+  return h(
+    "section",
+    { class: "near offers", "aria-labelledby": "offers-title" },
+    h("h3", { id: "offers-title" }, "🎟️ Onde comprar"),
+    h(
+      "ul",
+      {},
+      offers.map((o, i) =>
+        h(
+          "li",
+          {},
+          h(
+            "a",
+            {
+              class: `near-item wide${i === 0 && o.priceMin !== null ? " best" : ""}`,
+              href: safeUrl(o.link),
+              target: "_blank",
+              rel: "noopener noreferrer",
+            },
+            h("b", {}, o.priceMin !== null ? fmtMoney(o.priceMin) : "—"),
+            h(
+              "span",
+              {},
+              o.store,
+              i === 0 && o.priceMin !== null
+                ? h("small", { class: "muted" }, "menor preço")
+                : null,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/** "Também pode curtir": mesma categoria, à venda, nos próximos 14 dias. */
+function similarBlock(it) {
+  const sims = similarItems(it, state.items, state.catalog.today);
+  if (!sims.length) return null;
+  const cat = CATS[it.category] ?? CATS.outros;
+  const why = ["mesmo lugar", "mesma cidade", null];
+  return h(
+    "section",
+    { class: "near similar", "aria-labelledby": "similar-title" },
+    h(
+      "h3",
+      { id: "similar-title" },
+      `${cat.emoji} ${it.status === "esgotado" ? "Esgotou? Tem estes" : it.status === "cancelado" ? "No lugar dele" : "Também pode curtir"}`,
+    ),
+    h(
+      "ul",
+      {},
+      sims.map(({ it: x, why: w }) =>
+        h(
+          "li",
+          {},
+          h(
+            "button",
+            {
+              type: "button",
+              class: "near-item wide",
+              onclick: () => openDetail(x),
+            },
+            h("b", {}, humanDay(x.date, state.catalog.today)),
+            h(
+              "span",
+              {},
+              x.title,
+              h(
+                "small",
+                { class: "muted" },
+                [why[w], x.time, w === 0 ? null : x.venue, fmtPrice(x)]
+                  .filter(Boolean)
+                  .join(" · "),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 function nearBlock(it) {
   const near = nearbyFood(it, state.items);
   if (!near.length) return null;
@@ -363,7 +491,8 @@ export function closeDetail() {
   // depois não pode reabrir este rolê.
   if (
     location.pathname.startsWith("/e/") ||
-    location.pathname.startsWith("/l/")
+    location.pathname.startsWith("/l/") ||
+    location.pathname.startsWith("/local/")
   )
     history.replaceState(null, "", `/${location.hash}`);
   const id = current?.id;
