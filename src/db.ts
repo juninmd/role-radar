@@ -4,6 +4,10 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { env } from "./config/env.ts";
 import { norm, REGION_CITIES } from "./config/region.ts";
+import { parsePrice } from "./web/classify.ts";
+import { offerHost, vendaEm } from "./web/vendas.ts";
+
+export { offerHost };
 
 // Sem permissão no diretório o import quebrava com um EACCES genérico.
 try {
@@ -187,6 +191,173 @@ export interface Event {
   created_at: string;
 }
 
+/*
+ * Uma oferta por bilheteria (domínio do link): o mesmo show vendido por dois
+ * sites guarda o preço e o link de cada um. Antes a tabela de eventos tinha um
+ * link só e o preço da última fonte, então o preço de um site ia com o link de
+ * outro. `price_changes` é a fila do aviso de virada de lote (lembretes).
+ */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS event_offers (
+    event_id  TEXT NOT NULL,
+    host      TEXT NOT NULL,
+    link      TEXT NOT NULL,
+    price     TEXT,
+    price_min REAL,
+    prev_min  REAL,
+    raised_at TEXT,
+    seen_at   TEXT NOT NULL,
+    PRIMARY KEY (event_id, host)
+  );
+  CREATE TABLE IF NOT EXISTS price_changes (
+    event_id TEXT NOT NULL,
+    host     TEXT NOT NULL,
+    old_min  REAL NOT NULL,
+    new_min  REAL NOT NULL,
+    at       TEXT NOT NULL,
+    PRIMARY KEY (event_id, host)
+  );
+`);
+
+export interface Offer {
+  event_id: string;
+  host: string;
+  link: string;
+  price: string | null;
+  price_min: number | null;
+  /** Preço mínimo antes da última alta (virada de lote). */
+  prev_min: number | null;
+  raised_at: string | null;
+  seen_at: string;
+}
+
+/** Alta menor que isso é ruído (taxa, arredondamento), não virada de lote. */
+export const ALTA_MINIMA = 0.1;
+
+/**
+ * Grava a oferta desta fonte e alinha preço e link do evento com a oferta mais
+ * barata. Alta de mais de 10% na MESMA bilheteria vira virada de lote; preço
+ * diferente entre bilheterias nunca conta como alta.
+ */
+function registraOferta(
+  eventId: string,
+  link: string | null,
+  price: string | null,
+): void {
+  const host = offerHost(link);
+  if (!host) return;
+  const preco = semVazio(price);
+  const min = parsePrice(preco);
+  const agora = new Date().toISOString();
+  const antes = db
+    .query<{ price_min: number | null }, [string, string]>(
+      "SELECT price_min FROM event_offers WHERE event_id = ? AND host = ?",
+    )
+    .get(eventId, host);
+  const subiu =
+    antes?.price_min != null &&
+    antes.price_min > 0 &&
+    min != null &&
+    min > antes.price_min * (1 + ALTA_MINIMA);
+  db.prepare(
+    `INSERT INTO event_offers (event_id, host, link, price, price_min, seen_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     ON CONFLICT(event_id, host) DO UPDATE SET
+       link = excluded.link,
+       price = COALESCE(excluded.price, price),
+       price_min = COALESCE(excluded.price_min, price_min),
+       prev_min = CASE WHEN ?7 THEN price_min ELSE prev_min END,
+       raised_at = CASE WHEN ?7 THEN ?6 ELSE raised_at END,
+       seen_at = excluded.seen_at`,
+  ).run(
+    eventId,
+    host,
+    (link as string).trim(),
+    preco,
+    min,
+    agora,
+    subiu ? 1 : 0,
+  );
+  if (subiu)
+    // Duas altas antes do aviso: fica o preço de antes da primeira.
+    db.prepare(
+      `INSERT INTO price_changes (event_id, host, old_min, new_min, at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(event_id, host) DO UPDATE SET new_min = excluded.new_min, at = excluded.at`,
+    ).run(eventId, host, antes?.price_min as number, min as number, agora);
+  // Bilheteria conhecida vale mais que notícia: o botão leva a quem vende.
+  const precos = db
+    .query<{ link: string; price: string }, [string]>(
+      `SELECT link, price FROM event_offers
+       WHERE event_id = ? AND price_min IS NOT NULL
+       ORDER BY price_min, host`,
+    )
+    .all(eventId);
+  const barata = precos.find((o) => vendaEm(o.link)) ?? precos[0];
+  if (barata)
+    db.prepare("UPDATE events SET price = ?, link = ? WHERE id = ?").run(
+      barata.price,
+      barata.link,
+      eventId,
+    );
+}
+
+/** Ofertas de todos os eventos, mais barata primeiro (sem preço no fim). */
+export function offersByEvent(): Map<string, Offer[]> {
+  const rows = db
+    .query<Offer, []>(
+      `SELECT * FROM event_offers
+       ORDER BY event_id, price_min IS NULL, price_min, host`,
+    )
+    .all();
+  const out = new Map<string, Offer[]>();
+  for (const r of rows)
+    out.set(r.event_id, [...(out.get(r.event_id) ?? []), r]);
+  return out;
+}
+
+export function offersFor(eventId: string): Offer[] {
+  return offersByEvent().get(eventId) ?? [];
+}
+
+/** Viradas de lote ainda não avisadas, com o evento e a oferta atuais. */
+export function pendingPriceChanges(): {
+  host: string;
+  oldMin: number;
+  newMin: number;
+  event: Event;
+}[] {
+  return db
+    .query<Event & { c_host: string; c_old: number; c_new: number }, []>(
+      `SELECT c.host AS c_host, c.old_min AS c_old, c.new_min AS c_new, e.*
+       FROM price_changes c JOIN events e ON e.id = c.event_id ORDER BY c.at`,
+    )
+    .all()
+    .map(({ c_host, c_old, c_new, ...event }) => ({
+      host: c_host,
+      oldMin: c_old,
+      newMin: c_new,
+      event: event as Event,
+    }));
+}
+
+export function clearPriceChange(eventId: string, host: string): void {
+  db.prepare("DELETE FROM price_changes WHERE event_id = ? AND host = ?").run(
+    eventId,
+    host,
+  );
+}
+
+/** Ofertas e viradas de evento que saiu do banco; virada velha não vira aviso. */
+export function pruneOffers(beforeIso: string): void {
+  db.exec(
+    "DELETE FROM event_offers WHERE event_id NOT IN (SELECT id FROM events)",
+  );
+  db.prepare(
+    "DELETE FROM price_changes WHERE at < ? OR event_id NOT IN (SELECT id FROM events)",
+  ).run(beforeIso);
+}
+
 const upsertEventStmt = db.prepare(`
   INSERT INTO events (id, title, date, time, venue, city, price, link, image, description, trailer, end_date, end_time, age_rating, address, posted_today, posted_launch, created_at)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
@@ -287,10 +458,12 @@ export function upsertEvent(
     ev.end_date && dataValida(ev.end_date) && ev.end_date > ev.date
       ? ev.end_date
       : null;
-  upsertEventStmt.run(
+  const id =
     (fim &&
       temporadaExistente(ev.title, cidadeCanonica(ev.city), ev.date, fim)) ||
-      eventId(ev.title, ev.date),
+    eventId(ev.title, ev.date);
+  upsertEventStmt.run(
+    id,
     ev.title,
     ev.date,
     horaValida(ev.time),
@@ -308,6 +481,7 @@ export function upsertEvent(
     semVazio(ev.address),
     new Date().toISOString(),
   );
+  registraOferta(id, ev.link, ev.price);
 }
 
 /**

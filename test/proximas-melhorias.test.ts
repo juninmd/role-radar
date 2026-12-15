@@ -54,6 +54,8 @@ const ev = (over: Partial<CatalogEvent> = {}): CatalogEvent => ({
   endTime: null,
   ageRating: null,
   address: null,
+  offers: [],
+  priceUpFrom: null,
   ...over,
 });
 

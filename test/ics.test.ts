@@ -25,6 +25,8 @@ const base: CatalogEvent = {
   endTime: null,
   ageRating: null,
   address: null,
+  offers: [],
+  priceUpFrom: null,
 };
 const unfold = (s: string) => s.replace(/\r\n[ \t]/g, "");
 const events = (ics: string) =>

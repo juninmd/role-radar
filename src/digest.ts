@@ -11,6 +11,7 @@ import {
   AVISA_STATUS,
   blockSent,
   brokenSources,
+  clearPriceChange,
   clearStatusChange,
   type Event,
   enrichEvent,
@@ -19,12 +20,15 @@ import {
   markBlockSent,
   markEventsLaunched,
   markEventsPosted,
+  offersFor,
+  pendingPriceChanges,
   pendingStatusChanges,
   pruneDigestRunsBefore,
   pruneDisallowedCities,
   pruneEventsBefore,
   pruneItemsBefore,
   pruneNonLeisure,
+  pruneOffers,
   pruneOnlineEvents,
   pruneOrphanReminders,
   pruneSourceRunsBefore,
@@ -37,6 +41,7 @@ import {
   unannouncedFutureEvents,
 } from "./db.ts";
 import { extractEvents } from "./extract.ts";
+import { ehDiaDoPostFds, fdsMessage, weekendDays } from "./fds.ts";
 import { pruneLists } from "./lists.ts";
 import { pool } from "./pool.ts";
 import { syncArticket } from "./sources/articket.ts";
@@ -80,11 +85,15 @@ import {
   sendTelegramTo,
   type TelegramButton,
 } from "./telegram.ts";
+import type { WeatherMap } from "./web/catalog.ts";
 import { safeUrl, spotPlaces } from "./web/catalog.ts";
 import { type Category, categorize, parsePrice } from "./web/classify.ts";
 import { geocodePlaces } from "./web/geocode.ts";
 import { CITY_COORDS, distanceKm, resolveCity } from "./web/places.ts";
-import { saveSnapshot } from "./web/store.ts";
+import { loadSnapshot, saveSnapshot } from "./web/store.ts";
+import { vendaEm } from "./web/vendas.ts";
+
+export { vendaEm };
 
 const TZ = "America/Sao_Paulo";
 
@@ -220,43 +229,6 @@ export function calendarUrl(ev: Event): string {
   if (local) q.set("location", local);
   if (ev.link) q.set("details", ev.link);
   return `https://calendar.google.com/calendar/render?${q}`;
-}
-
-// Nome da bilheteria pelo domínio do link: "onde compro" sem abrir o link.
-const VENDAS: [RegExp, string][] = [
-  [/sympla\.com\.br/, "Sympla"],
-  [/q2ingressos|quero2ingressos/, "Q2 Ingressos"],
-  [/eventoon/, "Evento ON"],
-  [/zig\.tickets/, "Zig"],
-  [/duoticket/, "Duoticket"],
-  [/oticket/, "OTicket"],
-  [/guicheweb/, "Guichê Web"],
-  [/articket/, "Articket"],
-  [/megabilheteria/, "Mega Bilheteria"],
-  [/blueticket/, "Blueticket"],
-  [/ingressodigital/, "Ingresso Digital"],
-  [/ingressonacional/, "Ingresso Nacional"],
-  [/minhaentrada/, "Minha Entrada"],
-  [/bilheteriaexpress/, "Bilheteria Express"],
-  [/bilheteriadigital/, "Bilheteria Digital"],
-  [/clubedoingresso/, "Clube do Ingresso"],
-  [/uhuu/, "Uhuu"],
-  [/ingresso\.com/, "Ingresso.com"],
-  [/sescsp/, "Sesc"],
-  [/sesisp/, "SESI-SP"],
-  [/corridasbr/, "CorridasBR (inscrições com a organização)"],
-  [/theatropedro2/, "Theatro Pedro II"],
-];
-
-export function vendaEm(link: string | null): string | null {
-  let host: string | null = null;
-  try {
-    host = safeUrl(link) ? new URL(link as string).hostname : null;
-  } catch {
-    // "https://" passa em safeUrl mas não é URL válida: sem vendas, sem derrubar o digest.
-    host = null;
-  }
-  return host ? (VENDAS.find(([re]) => re.test(host))?.[1] ?? null) : null;
 }
 
 /** "🚗 83 km de Franca" para rolê de outra cidade (linha reta entre os centros). */
@@ -465,6 +437,72 @@ export async function avisaMudancas(today: string): Promise<void> {
   }
 }
 
+const reais = (n: number) =>
+  `R$ ${Number.isInteger(n) ? n : n.toFixed(2).replace(".", ",")}`;
+
+/**
+ * Virada de lote: quem tem lembrete fica sabendo que o ingresso subiu na
+ * mesma bilheteria, e onde ainda está mais barato. Troca de bilheteria nunca
+ * chega aqui (a alta só conta dentro da mesma oferta).
+ */
+export async function avisaLotes(today: string): Promise<void> {
+  pruneOffers(new Date(Date.now() - 7 * 86_400_000).toISOString());
+  for (const { host, oldMin, newMin, event } of pendingPriceChanges()) {
+    const ofertas = offersFor(event.id);
+    const atual = ofertas.find((o) => o.host === host);
+    // Voltou ao preço de antes (lote extra, correção da fonte) ou cancelou: nada a dizer.
+    if (
+      !atual?.price_min ||
+      atual.price_min <= oldMin ||
+      event.status === "cancelado"
+    ) {
+      clearPriceChange(event.id, host);
+      continue;
+    }
+    const loja = vendaEm(atual.link) ?? host;
+    const outra = ofertas.find(
+      (o) => o.host !== host && o.price_min != null && o.price_min < newMin,
+    );
+    const linhas = [
+      "💸 *Subiu o preço* de um rolê do seu lembrete",
+      `${reais(oldMin)} → *${reais(newMin)}* em ${mdSafe(loja)}.`,
+      outra?.price_min != null
+        ? `Ainda tem por ${reais(outra.price_min)} em ${mdSafe(vendaEm(outra.link) ?? outra.host)}.`
+        : null,
+    ].filter(Boolean);
+    let todos = true;
+    for (const chat of reminderChats(event.id)) {
+      const bloco = `lote:${chat}:${event.id}:${host}:${newMin}`;
+      if (blockSent(today, bloco)) continue;
+      const ok = await sendTelegramTo(
+        chat,
+        `${linhas.join("\n")}\n\n${eventLines(event, today)}`,
+        eventButtons(event),
+      );
+      if (!ok) {
+        todos = false;
+        continue;
+      }
+      markBlockSent(today, bloco);
+    }
+    if (todos) clearPriceChange(event.id, host);
+  }
+}
+
+/**
+ * Quinta-feira: o fim de semana inteiro num post só, com o tempo de cada dia.
+ * A agenda de 7 dias mistura terça com sábado; este é o recorte que o grupo usa.
+ */
+export async function postaFds(today: string): Promise<void> {
+  if (!ehDiaDoPostFds(today)) return;
+  const dias = weekendDays(today);
+  const msg = fdsMessage(eventsBetween(dias[0], dias.at(-1) as string), today, {
+    clima: loadSnapshot<WeatherMap>("clima")?.value ?? null,
+  });
+  if (!msg) return;
+  await oncePerDay(today, "fds", () => sendTelegram(msg.text, msg.buttons));
+}
+
 /** Avisa, na véspera, cada chat que pediu lembrete de um rolê. */
 export async function lembraFavoritos(today: string): Promise<void> {
   const amanha = addDays(today, 1);
@@ -562,6 +600,7 @@ export async function digest(): Promise<void> {
   await alertaFontes(today);
   await checaLembrados(today);
   await avisaMudancas(today);
+  await avisaLotes(today);
   await lembraFavoritos(today);
   await avisaAlertas(today);
   pruneAlertHits();
@@ -793,6 +832,9 @@ export async function digest(): Promise<void> {
       ),
     );
   }
+
+  // Depois do clima de hoje (gravado acima): o post de quinta mostra o tempo.
+  await postaFds(today);
 
   // Por último: são ~1s por local (limite do Nominatim) e o Telegram não espera.
   const places = eventsBetween(today, "9999-12-31")

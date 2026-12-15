@@ -32,9 +32,12 @@ import {
   humanDay,
   mdSafe,
 } from "./digest.ts";
+import { fdsMessage, weekendDays } from "./fds.ts";
 import { parseDataBr } from "./sources/comum.ts";
 import { sendTelegramTo } from "./telegram.ts";
+import type { WeatherMap } from "./web/catalog.ts";
 import { categorize } from "./web/classify.ts";
+import { loadSnapshot } from "./web/store.ts";
 
 const TZ = "America/Sao_Paulo";
 
@@ -221,6 +224,7 @@ export function handleCommand(
         "",
         "/hoje — Lista os rolês confirmados de hoje",
         "/semana — Agenda dos próximos 7 dias",
+        "/fds — Sexta, sábado e domingo, com o tempo de cada dia",
         "/dia 31/12 — Rolês de qualquer data futura (também /dia réveillon)",
         "/categoria show|teatro|cinema|comedia|infantil|esporte|festa|gastronomia|cultura|outros|todas — Filtra por categoria",
         "/silenciar <cidade> — Alterna o silenciamento de uma cidade",
@@ -275,6 +279,24 @@ export function handleCommand(
           text: `${topic.emoji} *Agenda — próximos 7 dias*\n\n${blocks.join("\n\n")}`,
         },
       ];
+    }
+
+    case "fds":
+    case "fimdesemana": {
+      const dias = weekendDays(nowIso);
+      const filtered = eventsBetween(dias[0], dias.at(-1) as string).filter(
+        (ev) => filterEventForChat(ev, prefs),
+      );
+      const msg = fdsMessage(filtered, nowIso, {
+        clima: loadSnapshot<WeatherMap>("clima")?.value ?? null,
+      });
+      if (!msg)
+        return [
+          {
+            text: `🎉 *Nada no fim de semana por enquanto*${prefs.silenced_cities.length || prefs.filter_categories.length ? " com seus filtros ativos." : "."} Vale olhar /semana ou criar um /alerta.`,
+          },
+        ];
+      return [msg.buttons.length ? msg : { text: msg.text }];
     }
 
     case "dia":

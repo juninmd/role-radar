@@ -1,7 +1,7 @@
 // Service worker: rede primeiro, cache como reserva. Assim um deploy novo
 // sempre chega (módulos de versões diferentes misturados quebram o app) e,
 // sem internet, a última lista vista continua abrindo.
-const CACHE = "rr-v2";
+const CACHE = "rr-v3";
 const SHELL = [
   "/",
   "/css/base.css",
@@ -18,6 +18,7 @@ const SHELL = [
   "/js/filters.js",
   "/js/detail.js",
   "/js/lists.js",
+  "/js/venue.js",
   "/js/leaflet-loader.js",
   "/js/views/explore.js",
   "/js/views/card.js",

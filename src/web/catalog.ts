@@ -1,5 +1,10 @@
 import { env } from "../config/env.ts";
-import { canonicalTitle, eventsBetween } from "../db.ts";
+import {
+  canonicalTitle,
+  eventsBetween,
+  type Offer,
+  offersByEvent,
+} from "../db.ts";
 import type { CinemaDay } from "../sources/cinema.ts";
 import type { Previsao } from "../sources/clima.ts";
 import { FRANCA_SPOTS, getDailySpot } from "../sources/spots.ts";
@@ -7,6 +12,7 @@ import { type Category, categorize, parsePrice } from "./classify.ts";
 import { geoKey, type Place } from "./geocode.ts";
 import { CITY_COORDS, jitter, type LatLng, resolveCity } from "./places.ts";
 import { allCoords, loadSnapshot } from "./store.ts";
+import { vendaEm } from "./vendas.ts";
 
 export interface Pin {
   lat: number;
@@ -44,6 +50,18 @@ export interface CatalogEvent {
   ageRating: string | null;
   /** Endereço do local, quando a página do evento informa. */
   address: string | null;
+  /** Bilheterias que vendem o rolê, mais barata primeiro; vazio = uma só. */
+  offers: CatalogOffer[];
+  /** Preço que subiu nos últimos 3 dias (virada de lote): "R$ 60". */
+  priceUpFrom: number | null;
+}
+
+export interface CatalogOffer {
+  /** Nome da bilheteria ("Sympla") ou o domínio, quando não é conhecida. */
+  store: string;
+  link: string;
+  price: string | null;
+  priceMin: number | null;
 }
 
 export const EVENT_STATUSES = [
@@ -99,6 +117,22 @@ export function weatherFor(
   const c = resolveCity(city);
   return (c && map?.[c]?.[date]) || null;
 }
+
+/**
+ * Slug do local para o link /local/<slug> ("Teatro Exemplo" + "Ribeirão
+ * Preto" → "teatro-exemplo-ribeirao-preto"). Igual ao `venueSlug` de
+ * public/js/data.js: servidor e navegador acham o mesmo lugar.
+ */
+export const venueSlug = (venue: string | null, city: string | null) =>
+  [venue, city]
+    .filter(Boolean)
+    .join(" ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
 
 /** Só http(s): texto de fonte externa nunca vira `javascript:` num href. */
 export const safeUrl = (u: string | null | undefined): string | null => {
@@ -158,6 +192,8 @@ export function dedupeEvents(events: CatalogEvent[]): CatalogEvent[] {
     }
     for (const f of Object.keys(ev) as (keyof CatalogEvent)[])
       if (cur[f] == null && ev[f] != null) Object.assign(cur, { [f]: ev[f] });
+    // A outra cópia pode ser de outra bilheteria: a oferta dela não some.
+    cur.offers = mergeOffers(cur, ev);
     if (ev.endDate && (!cur.endDate || ev.endDate > cur.endDate))
       cur.endDate = ev.endDate;
     // Novo só se nenhuma das cópias já existia antes.
@@ -166,11 +202,72 @@ export function dedupeEvents(events: CatalogEvent[]): CatalogEvent[] {
   return [...seen.values()];
 }
 
+/** Só bilheteria conhecida entra em "Onde comprar": notícia e organizador não vendem. */
+const offerOf = (o: Offer): CatalogOffer | null => {
+  const link = safeUrl(o.link);
+  const store = link ? vendaEm(link) : null;
+  return link && store
+    ? {
+        store,
+        link,
+        price: o.price,
+        priceMin: o.price_min,
+      }
+    : null;
+};
+
+/** Mais barata primeiro; sem preço no fim. */
+const porPreco = (a: CatalogOffer, b: CatalogOffer) =>
+  (a.priceMin ?? Number.POSITIVE_INFINITY) -
+    (b.priceMin ?? Number.POSITIVE_INFINITY) || a.store.localeCompare(b.store);
+
+/** Ofertas de dois cartões do mesmo rolê, uma por bilheteria (e o link solto de cada um). */
+export function mergeOffers(a: CatalogEvent, b: CatalogEvent): CatalogOffer[] {
+  const all = [a, b].flatMap((ev) =>
+    ev.offers?.length
+      ? ev.offers
+      : ev.link && vendaEm(ev.link)
+        ? [
+            {
+              store: vendaEm(ev.link) as string,
+              link: ev.link,
+              price: ev.price,
+              priceMin: ev.priceMin,
+            },
+          ]
+        : [],
+  );
+  const seen = new Map<string, CatalogOffer>();
+  for (const o of all) if (!seen.has(o.store)) seen.set(o.store, o);
+  const out = [...seen.values()].sort(porPreco);
+  return out.length > 1 ? out : [];
+}
+
+const DIAS_ALTA = 3;
+
 export function buildCatalog(today: string): Catalog {
   const coords = allCoords();
   const weather = loadSnapshot<WeatherMap>("clima")?.value ?? null;
-  const events = eventsBetween(today, "9999-12-31").map(
-    (ev): CatalogEvent => ({
+  const offers = offersByEvent();
+  const altaDesde = new Date(Date.now() - DIAS_ALTA * 86_400_000).toISOString();
+  const events = eventsBetween(today, "9999-12-31").map((ev): CatalogEvent => {
+    const ofs = offers.get(ev.id) ?? [];
+    // Só a alta do preço que o site mostra (a oferta mais barata) vira selo:
+    // "Grátis ↑ subiu de R$ 60" confundiria.
+    const barata = ofs.find((o) => o.price_min != null);
+    const alta =
+      barata?.raised_at &&
+      barata.raised_at >= altaDesde &&
+      barata.prev_min != null &&
+      barata.price_min != null &&
+      barata.price_min > barata.prev_min
+        ? barata
+        : null;
+    const lista = ofs
+      .map(offerOf)
+      .filter((o): o is CatalogOffer => !!o)
+      .sort(porPreco);
+    return {
       id: ev.id,
       title: ev.title,
       // Em andamento conta como hoje: radar, agenda e "é hoje" batem sozinhos.
@@ -198,8 +295,10 @@ export function buildCatalog(today: string): Catalog {
       endTime: ev.end_time ?? null,
       ageRating: ev.age_rating ?? null,
       address: ev.address ?? null,
-    }),
-  );
+      offers: lista.length > 1 ? lista : [],
+      priceUpFrom: alta?.prev_min ?? null,
+    };
+  });
   const spots = FRANCA_SPOTS.map(
     (s): CatalogSpot => ({
       id: spotId(s.name),

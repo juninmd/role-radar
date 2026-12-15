@@ -296,6 +296,26 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+/* Onde comprar, parecidos e página do local: data ou preço + título e detalhe. */
+.near-item.wide {
+  grid-template-columns: 92px minmax(0, 1fr);
+  text-decoration: none;
+}
+.near-item span small {
+  display: block;
+  font-size: 0.8rem;
+}
+.near-item.best {
+  border-radius: var(--radius-sm);
+  border-top-color: transparent;
+  background: rgb(88 245 162 / 0.12);
+  outline: 1px solid rgb(88 245 162 / 0.45);
+  outline-offset: -1px;
+}
+.up-note {
+  color: var(--warn-text);
+  font-weight: 600;
+}
 
 .status-note {
   margin: 0 0 12px;

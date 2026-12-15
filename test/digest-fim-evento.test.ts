@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { Event } from "../src/db.ts";
 import { calendarUrl } from "../src/digest.ts";
 
 // Festival com horário: o "Salvar na agenda" acabava no 1º dia, não no último.
@@ -10,6 +11,6 @@ test("evento com horário e vários dias termina no último dia", () => {
     time: "19:00",
     venue: null,
     city: "Franca",
-  } as any);
+  } as Event);
   expect(decodeURIComponent(url)).toContain("20261103T220000");
 });
