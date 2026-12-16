@@ -113,7 +113,7 @@ bun run typecheck
 bun run lint           # biome check --write
 ```
 
-Também há um `Dockerfile` para rodar em container. O banco fica em `/data` (volume), que a imagem já cria com dono `app` (uid 10001).
+Também há um `Dockerfile` para rodar em container. O banco fica em `/data` (volume), que a imagem já cria com dono uid 10001.
 
 ## Fallbacks
 
