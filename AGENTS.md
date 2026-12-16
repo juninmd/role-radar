@@ -10,7 +10,7 @@ and delivers a daily Telegram digest plus a web dashboard that reads the same da
 - SQLite for storage and dedupe (`src/db.ts`); curation through an OpenAI-compatible endpoint (`src/ai.ts`, e.g. a LiteLLM proxy)
 - Telegram delivery (`src/telegram.ts`, `src/bot.ts`); dashboard in `public/` (vanilla JS/CSS, Leaflet map)
 - Biome for lint and format (`biome.json`, recommended rules, 2-space indent); `bun test` for tests
-- Docker image `oven/bun:1-slim`, runs as a non-root user (uid 10001)
+- Docker image `oven/bun:1-distroless` (deps installed in a `oven/bun:1-slim` stage; no shell at runtime), runs as a non-root user (uid 10001)
 
 ## Commands
 
