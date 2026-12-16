@@ -74,18 +74,18 @@ Com favoritos salvos, **📨 Mandar para a galera** cria uma lista com link pró
 
 No modo `--loop` (`bun start`), o bot faz long polling para os chats de `TELEGRAM_CHAT_IDS`:
 
-| Comando | O que faz |
-|---|---|
-| `/hoje` | eventos do dia, com os filtros do chat |
-| `/semana` | agenda dos próximos 7 dias |
-| `/fds` | sexta, sábado e domingo separados, com o tempo de cada dia (também sai sozinho no digest de quinta) |
-| `/dia 31/12` | rolês de qualquer data futura (aceita `25 de janeiro`, `réveillon`, `natal`) |
-| `/categoria show\|teatro\|cinema\|…\|todas` | escolhe as categorias |
-| `/silenciar <cidade>` | liga/desliga uma cidade |
-| `/lembretes` | rolês que o bot vai lembrar na véspera (`/esquecer <id>` cancela) |
-| `/alerta <artista, local ou tipo> [em <cidade>]` | avisa quando aparecer rolê novo assim (ex.: `/alerta comedia em Franca`) |
-| `/alertas` | buscas salvas (`/desalertar <n>` apaga) |
-| `/ajuda` | comandos e preferências salvas |
+| Comando                                          | O que faz                                                                                           |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `/hoje`                                          | eventos do dia, com os filtros do chat                                                              |
+| `/semana`                                        | agenda dos próximos 7 dias                                                                          |
+| `/fds`                                           | sexta, sábado e domingo separados, com o tempo de cada dia (também sai sozinho no digest de quinta) |
+| `/dia 31/12`                                     | rolês de qualquer data futura (aceita `25 de janeiro`, `réveillon`, `natal`)                        |
+| `/categoria show\|teatro\|cinema\|…\|todas`      | escolhe as categorias                                                                               |
+| `/silenciar <cidade>`                            | liga/desliga uma cidade                                                                             |
+| `/lembretes`                                     | rolês que o bot vai lembrar na véspera (`/esquecer <id>` cancela)                                   |
+| `/alerta <artista, local ou tipo> [em <cidade>]` | avisa quando aparecer rolê novo assim (ex.: `/alerta comedia em Franca`)                            |
+| `/alertas`                                       | buscas salvas (`/desalertar <n>` apaga)                                                             |
+| `/ajuda`                                         | comandos e preferências salvas                                                                      |
 
 No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lembrete pronto (precisa de `TELEGRAM_BOT_USERNAME`). A cada digest o bot relê a página dos rolês com lembrete e avisa na hora se ele esgotou, está nos últimos ingressos, foi adiado ou cancelado (cancelado sai dos lembretes e não manda o "É amanhã!"). Também avisa quando o ingresso de um rolê lembrado sobe de preço na mesma bilheteria, dizendo onde ainda está mais barato. O digest diário também avisa quando uma fonte que trazia eventos fica dois dias seguidos sem nenhum.
 
@@ -126,15 +126,15 @@ Também há um `Dockerfile` para rodar em container. O banco fica em `/data` (vo
 
 Cada rodada de extração imprime um resumo com os descartes por motivo e uma amostra dos títulos recusados. O motivo de cada item fica gravado em `items.skip_reason` (`null` quando virou evento):
 
-| Motivo | Quer dizer |
-|---|---|
-| `sem_data` | nenhum sinal de data no título, resumo ou matéria; nem foi para a IA |
-| `publicacao_antiga` | matéria publicada mais de 45 dias antes de ser coletada |
-| `duplicata` | mesma matéria vinda de outro feed no mesmo dia |
-| `ia_sem_evento` | a IA leu e não achou evento com data |
-| `manchete` | a IA devolveu a manchete como nome do evento, e a segunda chance (pedir só o nome do cartaz, até 8 palavras) também não achou um nome |
-| `ja_passou` / `data_invalida` | data do evento no passado ou fora do formato |
-| `tentativas_esgotadas` | a IA falhou com o item 3 vezes; ele sai da fila |
+| Motivo                        | Quer dizer                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `sem_data`                    | nenhum sinal de data no título, resumo ou matéria; nem foi para a IA                                                                  |
+| `publicacao_antiga`           | matéria publicada mais de 45 dias antes de ser coletada                                                                               |
+| `duplicata`                   | mesma matéria vinda de outro feed no mesmo dia                                                                                        |
+| `ia_sem_evento`               | a IA leu e não achou evento com data                                                                                                  |
+| `manchete`                    | a IA devolveu a manchete como nome do evento, e a segunda chance (pedir só o nome do cartaz, até 8 palavras) também não achou um nome |
+| `ja_passou` / `data_invalida` | data do evento no passado ou fora do formato                                                                                          |
+| `tentativas_esgotadas`        | a IA falhou com o item 3 vezes; ele sai da fila                                                                                       |
 
 Item recuperado na segunda chance vira evento e fica marcado em `items.rescued`. O mesmo resumo, com os recuperados, por fonte e nos últimos 14 dias, fica no painel `/status?chave=<STATUS_KEY>`.
 
@@ -146,27 +146,27 @@ sqlite3 data/store.db "SELECT skip_reason, source, title FROM items WHERE title 
 
 Copie `.env.example` para `.env` (o Bun carrega sozinho). Todas as variáveis são opcionais; os padrões ficam em `src/config/env.ts`, e valor numérico inválido cai no padrão.
 
-| Variável | Padrão | Descrição |
-|---|---|---|
-| `LITELLM_BASE_URL` | — | endpoint compatível com a API da OpenAI (ex.: um proxy LiteLLM) |
-| `LITELLM_API_KEY` | — | chave do endpoint |
-| `LITELLM_MODEL` | `cloud/auto` | modelo da curadoria |
-| `TELEGRAM_BOT_TOKEN` | — | sem token, o digest vai para o console |
-| `TELEGRAM_CHAT_IDS` | — | chat ids separados por vírgula |
-| `TELEGRAM_BOT_USERNAME` | — | @ do bot, sem o `@`; liga o botão "Lembrar no Telegram" do site |
-| `STATUS_KEY` | — | chave do painel `/status`; vazio deixa o painel desligado |
-| `PUBLIC_URL` | — | endereço público do dashboard para a prévia de link; vazio usa o Host da requisição |
-| `CRON_INGESTION` / `CRON_DIGEST` | `*/30 * * * *` / `0 11 * * *` | agendas do `--loop` (UTC; 11h UTC = 8h BRT) |
-| `DB_PATH` | `./data/store.db` | arquivo SQLite |
-| `PORT` | `3000` | porta do dashboard |
-| `MAX_ITEMS_PER_FEED` | `0` | itens lidos por página de feed (0 = todos; feed WordPress desce para as páginas seguintes enquanto tudo for novo) |
-| `DIGEST_MAX_ITEMS` | `120` | teto de itens enviados à IA por digest |
-| `FEED_TIMEOUT_MS` / `AI_TIMEOUT_MS` | `12000` / `60000` | timeouts de feed e de IA |
-| `AI_MAX_TOKENS` | `4096` | teto de tokens de saída por chamada |
-| `GEOCODE_MAX` | `25` | locais geocodificados por rodada no Nominatim (`0` desliga) |
-| `ARTICLE_MAX` | `40` | matérias abertas por rodada |
-| `EXTRA_FEEDS` | — | perfis públicos extras (ver Fontes) |
-| `GOOGLE_IPV6` | — | `1` consulta o Google News por IPv6 |
+| Variável                            | Padrão                        | Descrição                                                                                                         |
+| ----------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `LITELLM_BASE_URL`                  | —                             | endpoint compatível com a API da OpenAI (ex.: um proxy LiteLLM)                                                   |
+| `LITELLM_API_KEY`                   | —                             | chave do endpoint                                                                                                 |
+| `LITELLM_MODEL`                     | `cloud/auto`                  | modelo da curadoria                                                                                               |
+| `TELEGRAM_BOT_TOKEN`                | —                             | sem token, o digest vai para o console                                                                            |
+| `TELEGRAM_CHAT_IDS`                 | —                             | chat ids separados por vírgula                                                                                    |
+| `TELEGRAM_BOT_USERNAME`             | —                             | @ do bot, sem o `@`; liga o botão "Lembrar no Telegram" do site                                                   |
+| `STATUS_KEY`                        | —                             | chave do painel `/status`; vazio deixa o painel desligado                                                         |
+| `PUBLIC_URL`                        | —                             | endereço público do dashboard para a prévia de link; vazio usa o Host da requisição                               |
+| `CRON_INGESTION` / `CRON_DIGEST`    | `*/30 * * * *` / `0 11 * * *` | agendas do `--loop` (UTC; 11h UTC = 8h BRT)                                                                       |
+| `DB_PATH`                           | `./data/store.db`             | arquivo SQLite                                                                                                    |
+| `PORT`                              | `3000`                        | porta do dashboard                                                                                                |
+| `MAX_ITEMS_PER_FEED`                | `0`                           | itens lidos por página de feed (0 = todos; feed WordPress desce para as páginas seguintes enquanto tudo for novo) |
+| `DIGEST_MAX_ITEMS`                  | `120`                         | teto de itens enviados à IA por digest                                                                            |
+| `FEED_TIMEOUT_MS` / `AI_TIMEOUT_MS` | `12000` / `60000`             | timeouts de feed e de IA                                                                                          |
+| `AI_MAX_TOKENS`                     | `4096`                        | teto de tokens de saída por chamada                                                                               |
+| `GEOCODE_MAX`                       | `25`                          | locais geocodificados por rodada no Nominatim (`0` desliga)                                                       |
+| `ARTICLE_MAX`                       | `40`                          | matérias abertas por rodada                                                                                       |
+| `EXTRA_FEEDS`                       | —                             | perfis públicos extras (ver Fontes)                                                                               |
+| `GOOGLE_IPV6`                       | —                             | `1` consulta o Google News por IPv6                                                                               |
 
 ## Stack
 

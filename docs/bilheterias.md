@@ -12,30 +12,30 @@ prioridade (`cityRank` em `src/config/region.ts`).
 
 ## Integradas
 
-| Plataforma | Endpoint | Observação |
-|---|---|---|
-| Sympla | página por cidade (payload RSC) | lê todas as páginas de cada cidade; para na página incompleta, na primeira sem evento da região (o Sympla completa a lista com o resto do Brasil) ou na que repete a anterior |
-| Duoticket | home + página de cada evento | local/horário/título completo só existem no detalhe |
-| Evento ON (vitrine da Q2) | `/cidade/franca-sp` | Morada du Capiau, Teatro Municipal, Villa, Royal |
-| Mega Bilheteria | `web.megabilheteria.com/api/public/v2/events` | filtro de cidade não existe: pagina tudo e filtra localmente |
-| OTicket | `api.oticket.com.br/search?city=&producer=` | empresa é de Franca; traz Club Show, Paggio, Unifran |
-| Blueticket | `api2.blueticket.com.br/events/?origin=capa&pdv=100` | `city` é ignorado; cobre Ribeirão Preto |
-| Ingresso Digital | `/pesquisa.php?busca=S&pg=1&txt_busca=` | HTML server-side; teatro e stand-up |
-| Ingresso Nacional | `/api/paginas/eventos.php` | **só responde JSON com os headers do AngularJS** (ver abaixo); Theatro Pedro II |
-| Ingresso.com | API de conteúdo | filmes em cartaz e estreias, com trailer e pôster |
-| Sesc Franca | API de atividades | Franca (1005) e Ribeirão Preto (35) |
-| Q2 Ingressos | `cdn.q2ingressos.com.br/assets/api/nextEvents.json` | Sede em Franca; cobre Villa Eventos, Agrobar, Morada du Capiau, Batatais |
-| Guichê Web | `/webservices/api/api.php` (`carregar_home`) | POST multipart por cidade; cobre Sertãozinho (Tardezinha, Oktoberfest) e Ribeirão |
-| Zig Tickets | API `zig.tickets/api/public/v1/events?per_page=50&page=N` (até `meta.last_page`) + `zig.tickets/` (`__NEXT_DATA__`) | Pubs e baladas (Old Barn Pub, Art House, shows em Ribeirão/Franca) |
-| Articket | `articket.com.br/api/search?q=<cidade>` | Shows de rock e casas underground (Toca do Jack Pub, Armazém Baixada) |
-| Minha Entrada | `/buscar-eventos?buscaNome=&buscaLocal=<cidade>` | fragmento HTML; só Ribeirão tem resultado (Franca/Batatais: 0) |
-| Theatro Pedro II (agenda própria) | `/agenda.php` | HTML com horário e capa; complementa a Ingresso Nacional |
-| Prefeitura (turismo) | HTML da agenda oficial | |
-| Franca Basquete | tabela de jogos | só mando de quadra; fora de temporada devolve 0 |
-| Franca Shopping | HTML de eventos | temporadas longas: circo, parque, exposição |
-| SESI-SP Cultura | `/eventos?codigoUnidade=<uuid>` + detalhe | Teatros do SESI de Franca, Ribeirão, Barretos e Sertãozinho; o detalhe lista a turnê toda, vale só o painel da unidade |
-| Clube do Ingresso | home + `/evento/<slug>` | card sem cidade: abre só quem cita cidade da região e confirma pelo endereço |
-| CorridasBR | `/sp/calendario.asp` (latin-1) | corridas de rua do estado; data sem ano; largada no detalhe |
+| Plataforma                        | Endpoint                                                                                                            | Observação                                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sympla                            | página por cidade (payload RSC)                                                                                     | lê todas as páginas de cada cidade; para na página incompleta, na primeira sem evento da região (o Sympla completa a lista com o resto do Brasil) ou na que repete a anterior |
+| Duoticket                         | home + página de cada evento                                                                                        | local/horário/título completo só existem no detalhe                                                                                                                           |
+| Evento ON (vitrine da Q2)         | `/cidade/franca-sp`                                                                                                 | Morada du Capiau, Teatro Municipal, Villa, Royal                                                                                                                              |
+| Mega Bilheteria                   | `web.megabilheteria.com/api/public/v2/events`                                                                       | filtro de cidade não existe: pagina tudo e filtra localmente                                                                                                                  |
+| OTicket                           | `api.oticket.com.br/search?city=&producer=`                                                                         | empresa é de Franca; traz Club Show, Paggio, Unifran                                                                                                                          |
+| Blueticket                        | `api2.blueticket.com.br/events/?origin=capa&pdv=100`                                                                | `city` é ignorado; cobre Ribeirão Preto                                                                                                                                       |
+| Ingresso Digital                  | `/pesquisa.php?busca=S&pg=1&txt_busca=`                                                                             | HTML server-side; teatro e stand-up                                                                                                                                           |
+| Ingresso Nacional                 | `/api/paginas/eventos.php`                                                                                          | **só responde JSON com os headers do AngularJS** (ver abaixo); Theatro Pedro II                                                                                               |
+| Ingresso.com                      | API de conteúdo                                                                                                     | filmes em cartaz e estreias, com trailer e pôster                                                                                                                             |
+| Sesc Franca                       | API de atividades                                                                                                   | Franca (1005) e Ribeirão Preto (35)                                                                                                                                           |
+| Q2 Ingressos                      | `cdn.q2ingressos.com.br/assets/api/nextEvents.json`                                                                 | Sede em Franca; cobre Villa Eventos, Agrobar, Morada du Capiau, Batatais                                                                                                      |
+| Guichê Web                        | `/webservices/api/api.php` (`carregar_home`)                                                                        | POST multipart por cidade; cobre Sertãozinho (Tardezinha, Oktoberfest) e Ribeirão                                                                                             |
+| Zig Tickets                       | API `zig.tickets/api/public/v1/events?per_page=50&page=N` (até `meta.last_page`) + `zig.tickets/` (`__NEXT_DATA__`) | Pubs e baladas (Old Barn Pub, Art House, shows em Ribeirão/Franca)                                                                                                            |
+| Articket                          | `articket.com.br/api/search?q=<cidade>`                                                                             | Shows de rock e casas underground (Toca do Jack Pub, Armazém Baixada)                                                                                                         |
+| Minha Entrada                     | `/buscar-eventos?buscaNome=&buscaLocal=<cidade>`                                                                    | fragmento HTML; só Ribeirão tem resultado (Franca/Batatais: 0)                                                                                                                |
+| Theatro Pedro II (agenda própria) | `/agenda.php`                                                                                                       | HTML com horário e capa; complementa a Ingresso Nacional                                                                                                                      |
+| Prefeitura (turismo)              | HTML da agenda oficial                                                                                              |                                                                                                                                                                               |
+| Franca Basquete                   | tabela de jogos                                                                                                     | só mando de quadra; fora de temporada devolve 0                                                                                                                               |
+| Franca Shopping                   | HTML de eventos                                                                                                     | temporadas longas: circo, parque, exposição                                                                                                                                   |
+| SESI-SP Cultura                   | `/eventos?codigoUnidade=<uuid>` + detalhe                                                                           | Teatros do SESI de Franca, Ribeirão, Barretos e Sertãozinho; o detalhe lista a turnê toda, vale só o painel da unidade                                                        |
+| Clube do Ingresso                 | home + `/evento/<slug>`                                                                                             | card sem cidade: abre só quem cita cidade da região e confirma pelo endereço                                                                                                  |
+| CorridasBR                        | `/sp/calendario.asp` (latin-1)                                                                                      | corridas de rua do estado; data sem ano; largada no detalhe                                                                                                                   |
 
 ### Armadilhas de cada API integrada
 
@@ -58,10 +58,10 @@ prioridade (`cityRank` em `src/config/region.ts`).
 O endpoint é o que você achou, mas ele responde três coisas diferentes segundo
 o cabeçalho — e só uma delas é o catálogo:
 
-| Requisição | Resposta |
-|---|---|
-| `GET eventos.php` sem header especial | HTML da SPA (5 KB) |
-| `+ accept: application/json` | **406** |
+| Requisição                                                                         | Resposta                      |
+| ---------------------------------------------------------------------------------- | ----------------------------- |
+| `GET eventos.php` sem header especial                                              | HTML da SPA (5 KB)            |
+| `+ accept: application/json`                                                       | **406**                       |
 | `+ accept: application/json, text/plain, */*` e `x-requested-with: XMLHttpRequest` | **JSON, 175 KB, 212 eventos** |
 
 É o `Accept` do `$http` do AngularJS. Campos úteis: `DataOrdem` ("20260730",
@@ -77,10 +77,10 @@ mensagem inteira volta 400 (`can't find end of the entity`). Links da Prefeitura
 têm `detalhe_evento`, então todo evento vindo dali perdia a foto e caía pra
 texto. Medido contra a API:
 
-| Forma | Resposta |
-|---|---|
-| `🔗 https://…/detalhe_evento?slug=19-festbar` | **400 recusado** |
-| `🔗 [Ingressos e detalhes](https://…/detalhe_evento?…)` | **200 aceito** |
+| Forma                                                   | Resposta         |
+| ------------------------------------------------------- | ---------------- |
+| `🔗 https://…/detalhe_evento?slug=19-festbar`           | **400 recusado** |
+| `🔗 [Ingressos e detalhes](https://…/detalhe_evento?…)` | **200 aceito**   |
 
 Regra: URL sempre dentro de `[rótulo](url)`, e texto vindo de fonte externa
 (título, local, preço) passa por `mdSafe()` antes de entrar na mensagem.
@@ -101,31 +101,30 @@ TicketMais, Alô Ingressos, Eventbrite.
 
 ## Sem resposta
 
-| Plataforma | Problema |
-|---|---|
-| Eventim | timeout em toda tentativa |
-| Ticketmaker (BR) | catch-all: toda URL devolve a home, sem endpoint de busca localizado |
-| Ticket Club / Brasil Ticket | conexão recusada |
-| Songkick | 406 em qualquer User-Agent |
-| Bandsintown | 403 |
+| Plataforma                  | Problema                                                             |
+| --------------------------- | -------------------------------------------------------------------- |
+| Eventim                     | timeout em toda tentativa                                            |
+| Ticketmaker (BR)            | catch-all: toda URL devolve a home, sem endpoint de busca localizado |
+| Ticket Club / Brasil Ticket | conexão recusada                                                     |
+| Songkick                    | 406 em qualquer User-Agent                                           |
+| Bandsintown                 | 403                                                                  |
 
 ## Redes sociais
 
-| Rede | Situação |
-|---|---|
-| Reddit | 403 no `.json` e no subreddit |
-| Bluesky | 403 na API pública |
-| Facebook | 200, sem nome de evento no HTML |
-| Twitter / X | exige auth; Nitter devolve vazio |
-| Mastodon | API aberta e funcional, sem nada de Franca |
-| Instagram | sem API; indireto via Google News `site:instagram.com` |
+| Rede        | Situação                                               |
+| ----------- | ------------------------------------------------------ |
+| Reddit      | 403 no `.json` e no subreddit                          |
+| Bluesky     | 403 na API pública                                     |
+| Facebook    | 200, sem nome de evento no HTML                        |
+| Twitter / X | exige auth; Nitter devolve vazio                       |
+| Mastodon    | API aberta e funcional, sem nada de Franca             |
+| Instagram   | sem API; indireto via Google News `site:instagram.com` |
 
 ## Descartadas na rodada de 2026-10
 
 - **Eventbrite**: páginas `/d/brazil--<cidade>/events/` devolvem lista genérica global (mesmos 16 eventos, online/exterior) - inútil.
 - **Ticketmaker**: ver tabela acima.
 - **SESI-SP**, prefeituras de Batatais/Ituverava: HTML de notícias, sem agenda estruturada.
-
 
 ### Catálogo completo (12/2026)
 
