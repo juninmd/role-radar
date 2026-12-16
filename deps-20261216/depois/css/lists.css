@@ -1,0 +1,421 @@
+/* ── Faixa de dias (único controle de data, fica acima de todas as telas) ── */
+.days {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px;
+  margin-bottom: 12px;
+  scrollbar-width: thin;
+}
+.daypill {
+  flex: 0 0 auto;
+  width: 62px;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.15;
+  background: color-mix(
+    in srgb,
+    var(--accent-2) calc(var(--heat) * 55%),
+    rgb(var(--fg-rgb) / 0.03)
+  );
+}
+.daypill.wknd {
+  border-color: rgb(79 255 224 / 0.45);
+}
+.daypill[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.daypill small,
+.daypill i {
+  display: block;
+  font-size: 0.68rem;
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  /* Mais claro que --muted: sobre o degradê cheio, o rótulo precisa de 4.5:1. */
+  color: var(--label);
+}
+.daypill b {
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.daypill.word {
+  width: 74px;
+}
+.daypill.word b {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+/* "Outra data": o input de data cobre o botão, invisível, e abre o calendário nativo. */
+.daypill.pick {
+  position: relative;
+}
+.daypill.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.daypill.pick:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ── Botões segmentados (formato da lista, modo do Me decide) ── */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(var(--fg-rgb) / 0.06);
+  border: 1px solid var(--line);
+}
+.seg button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 600 0.85rem var(--font);
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* ── Explorar ── */
+.explore-view,
+.play-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.play-view > .seg {
+  align-self: flex-start;
+}
+.explore-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.explore-bar p {
+  margin: 0;
+  flex: 1;
+}
+.day {
+  display: flex;
+  flex-direction: column;
+}
+.day-title {
+  padding: 8px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 52px 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgb(var(--fg-rgb) / 0.03);
+  border-left: 3px solid var(--cat);
+  /* Lista longa: fora da tela não renderiza; o tamanho estimado evita pulo. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+.row-time {
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  min-width: 0;
+}
+.row-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 76px;
+  height: 54px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(
+      circle at 30% 30%,
+      color-mix(in srgb, var(--cat) 55%, transparent),
+      transparent 70%
+    ),
+    var(--bg-2);
+}
+.row-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.row-emoji {
+  font-size: 1.4rem;
+}
+.row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.row-title {
+  font-weight: 600;
+}
+.row-meta {
+  font-size: 0.8rem;
+}
+.row-price {
+  font-size: 0.8rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.row-price.free {
+  color: var(--free-text);
+  font-weight: 700;
+}
+
+/* ── Cards ── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+.card {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+  /* Grade longa: fora da tela não renderiza; o tamanho estimado evita pulo. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px color-mix(in srgb, var(--cat) 60%, transparent);
+}
+.card-hit {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.card-img {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background:
+    radial-gradient(
+      circle at 30% 30%,
+      color-mix(in srgb, var(--cat) 50%, transparent),
+      transparent 70%
+    ),
+    var(--bg-2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.card-img img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-emoji {
+  font-size: 3rem;
+}
+.badges {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(6px);
+}
+.badge.hot {
+  background: var(--hot);
+  /* Texto claro sobre o coral dava ~2,6:1; o escuro passa AA. */
+  color: #04140b;
+}
+.badge.new {
+  background: var(--accent-3);
+  color: #fff;
+}
+.badge.free {
+  background: var(--free);
+  color: #04140b;
+}
+.card-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.card-cat {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cat);
+}
+.card-title {
+  font-size: 1rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-meta {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.card-fav {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.card.compact .card-img {
+  aspect-ratio: 16 / 8;
+}
+
+/* Cores de categoria são pensadas para fundo escuro: no claro, escurece o rótulo. */
+:root[data-theme="light"] .card-cat {
+  color: color-mix(in srgb, var(--cat) 50%, #000);
+}
+
+/* ── Bloco "Hoje" (primeira coisa da aba Explorar) ── */
+.today-hero {
+  padding: 14px;
+  margin-bottom: 14px;
+  background:
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--accent-2) 22%, transparent),
+      color-mix(in srgb, var(--accent) 10%, transparent)
+    ),
+    var(--glass);
+}
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+.today-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+.today-head p {
+  margin: 0;
+}
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(230px, 280px);
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+.rail > * {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.rail .card {
+  height: 100%;
+}
+.explore-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  padding: 16px 0 4px;
+}
+.badge.rain {
+  background: #1d4ed8;
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .rail {
+    grid-auto-columns: 78%;
+  }
+}
+
+/* Status lido da página do evento (esgotado, últimos, cancelado, adiado). */
+.badge.sold {
+  background: #4a4f70;
+  color: #fff;
+}
+.badge.last {
+  background: #ffc35c;
+  color: #2b1a00;
+}
+.badge.canc {
+  background: #2b2f4d;
+  color: #ffc2cf;
+  box-shadow: inset 0 0 0 1px var(--hot);
+}
+/* Esgotado e cancelado: ainda aparecem, mas não competem com o que dá para ir. */
+.card.off .card-img,
+.card.off .card-body {
+  opacity: 0.6;
+}
+.card.off .card-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
