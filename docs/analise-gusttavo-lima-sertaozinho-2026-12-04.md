@@ -7,15 +7,15 @@ portões 19h, Gusttavo Lima às 23h no Parque Ecológico e de Lazer
 
 ## Linha do tempo (evidência do SQLite na junin-vm, 05/12/2026)
 
-| Quando | Fato |
-|---|---|
-| 13/11/2026 13h20 (BRT) | ACidade ON publica "Gusttavo Lima é confirmado em show gratuito; veja quando" |
-| 14/11 08h BRT | Item entra na fila (`fetched_at` 11:00Z), 1 tentativa de IA, marcado `digested=1` — **sem gerar evento** |
-| 03/12 15h17 BRT | G1 publica o guia completo do show (data, local, horário, entrada) |
-| 04/12 08h BRT | Rodada diária busca o G1; os dois itens do G1 ficam `digested=0` (não lidos) |
-| 04/12 08h BRT | Sai do lote um item "fim de semana" e vira o evento errado "Show Gusttavo Lima", **05/12 em Ribeirão Preto** |
-| 04/12 23h | O show acontece — sem nunca ter entrado no radar |
-| 05/12 08h BRT | Rodada do dia cria "Gusttavo Lima Festival Repique Lagum" (também 05/12/Ribeirão) a partir da agenda de fim de semana; os itens do G1 de 03/12 seguem `digested=0` |
+| Quando                 | Fato                                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 13/11/2026 13h20 (BRT) | ACidade ON publica "Gusttavo Lima é confirmado em show gratuito; veja quando"                                                                                      |
+| 14/11 08h BRT          | Item entra na fila (`fetched_at` 11:00Z), 1 tentativa de IA, marcado `digested=1` — **sem gerar evento**                                                           |
+| 03/12 15h17 BRT        | G1 publica o guia completo do show (data, local, horário, entrada)                                                                                                 |
+| 04/12 08h BRT          | Rodada diária busca o G1; os dois itens do G1 ficam `digested=0` (não lidos)                                                                                       |
+| 04/12 08h BRT          | Sai do lote um item "fim de semana" e vira o evento errado "Show Gusttavo Lima", **05/12 em Ribeirão Preto**                                                       |
+| 04/12 23h              | O show acontece — sem nunca ter entrado no radar                                                                                                                   |
+| 05/12 08h BRT          | Rodada do dia cria "Gusttavo Lima Festival Repique Lagum" (também 05/12/Ribeirão) a partir da agenda de fim de semana; os itens do G1 de 03/12 seguem `digested=0` |
 
 Consulta à base na época: 0 eventos com cidade Sertãozinho, 301 itens
 pendentes, ~94–118 itens novos/dia contra um teto de leitura bem menor.
