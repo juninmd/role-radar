@@ -70,6 +70,7 @@ db.exec(`
     created_at TEXT NOT NULL,
     PRIMARY KEY (chat_id, event_id)
   );
+  CREATE INDEX IF NOT EXISTS idx_reminders_event ON reminders(event_id);
   CREATE TABLE IF NOT EXISTS chat_preferences (
     chat_id            TEXT PRIMARY KEY,
     silenced_cities    TEXT NOT NULL DEFAULT '',
@@ -317,7 +318,12 @@ export function offersByEvent(): Map<string, Offer[]> {
 }
 
 export function offersFor(eventId: string): Offer[] {
-  return offersByEvent().get(eventId) ?? [];
+  return db
+    .query<Offer, [string]>(
+      `SELECT * FROM event_offers WHERE event_id = ?
+       ORDER BY price_min IS NULL, price_min, host`,
+    )
+    .all(eventId);
 }
 
 /** Viradas de lote ainda não avisadas, com o evento e a oferta atuais. */
