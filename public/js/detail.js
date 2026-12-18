@@ -59,7 +59,11 @@ export function calendarUrl(it) {
       it.endTime > it.time
     )
       [endH, endM] = it.endTime.split(":").map(Number);
-    const end = `${d}T${String(endH).padStart(2, "0")}${String(endM).padStart(2, "0")}00`;
+    // Evento de vários dias com horário termina no último dia, não no primeiro.
+    const endD = (
+      it.endDate && it.endDate > it.date ? it.endDate : it.date
+    ).replaceAll("-", "");
+    const end = `${endD}T${String(endH).padStart(2, "0")}${String(endM).padStart(2, "0")}00`;
     dates = `${start}/${end}`;
   } else if (it.endDate && it.endDate > it.date) {
     // Fim de dia inteiro é exclusivo: o último dia entra com +1.

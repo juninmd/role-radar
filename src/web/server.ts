@@ -265,11 +265,35 @@ export function venuePage(
 /** Corpo JSON pequeno de um POST, ou null se não for JSON ou passar do teto. */
 async function readJson(req: Request, max = 4096): Promise<unknown> {
   const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > max) return null;
-  const text = await req.text();
-  if (text.length > max) return null;
+  if (Number.isFinite(len) && len > max) return null;
+  // Sem Content-Length (chunked) req.text() leria o corpo inteiro: corta no teto.
+  const reader = req.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    return JSON.parse(text);
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > max) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const buf = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buf.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(buf));
   } catch {
     return null;
   }

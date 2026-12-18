@@ -11,6 +11,7 @@
     "digest": "bun run src/index.ts --digest",
     "serve": "bun run src/index.ts --serve",
     "test": "bun test",
+    "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "lint": "biome check --write .",
     "bench": "DB_PATH=/tmp/role-radar-bench.db bun run bench/catalog.bench.ts"

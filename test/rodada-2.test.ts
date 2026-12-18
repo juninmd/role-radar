@@ -368,6 +368,33 @@ test("API das listas: cria com POST JSON, recusa formulário e id inventado", as
   ).toBe(404);
 });
 
+test("corpo grande sem content-length é cortado no teto sem ler tudo", async () => {
+  const api = createListApi();
+  let pulls = 0;
+  let cancelled = false;
+  const chunk = new Uint8Array(1024).fill(0x20);
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulls++;
+      if (pulls > 100) return controller.close();
+      controller.enqueue(chunk);
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const req = new Request("http://x.test/api/listas", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+    duplex: "half",
+  } as RequestInit);
+  const res = await api(req, "1.2.3.5");
+  expect(res.status).toBe(400);
+  expect(cancelled).toBe(true);
+  expect(pulls).toBeLessThan(20);
+});
+
 test("/l/<código> tem prévia com a quantidade, as datas e os títulos", () => {
   const html =
     '<title>Rolê Radar</title><meta name="description" content=""><meta property="og:title" content=""><meta property="og:description" content=""><meta property="og:url" content=""><meta property="og:image:alt" content="">';
