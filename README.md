@@ -110,7 +110,9 @@ bun run digest         # só envia o digest
 bun run serve          # dashboard em http://localhost:3000
 bun test               # testes (rede e Telegram mockados)
 bun run typecheck
+bun run build          # tsc --noEmit (mesmo check do CI)
 bun run lint           # biome check --write
+bun run bench          # benchmark do catálogo (2000 eventos)
 ```
 
 Também há um `Dockerfile` para rodar em container. O banco fica em `/data` (volume), que a imagem já cria com dono uid 10001.
