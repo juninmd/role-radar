@@ -22,3 +22,14 @@ test("evento de um dia continua de um dia só", () => {
     dates({ title: "Show", date: "2026-10-25", endDate: null, time: null }),
   ).toBe("20261025/20261025");
 });
+
+test("evento de vários dias com horário termina no último dia", () => {
+  expect(
+    dates({
+      title: "Festival",
+      date: "2026-10-25",
+      endDate: "2026-10-27",
+      time: "20:00",
+    }),
+  ).toBe("20261025T200000/20261027T230000");
+});
