@@ -98,6 +98,20 @@ No site, o botão **🔔 Lembrar no Telegram** de um evento abre o bot com o lem
 
 O ponto de venda é reconhecido pelo domínio do link e aparece no card como `🎫 Vendas: <Nome>`. Notícia com cara de rolê tem a matéria original lida antes da extração, porque é lá que ficam data, local e gratuidade. Todo link externo passa por validação de host público (anti-SSRF), inclusive em cada redirect.
 
+## CI e guardrails
+
+Os checks de CI chamam os reusable workflows de [`juninmd/base-actions`](https://github.com/juninmd/base-actions) sempre por `@main`; actions de terceiros, quando existirem, ficam fixadas pelo SHA completo do commit.
+
+| Workflow | Gatilhos | O que cobre |
+| --- | --- | --- |
+| `validate.yml` | `pull_request`, `push` em `main` | lint, testes, typecheck e auditoria de dependências via `reusable-validate.yml` |
+| `security.yml` | `push` em `main`, agendamento semanal e `workflow_dispatch` | varredura de segredos no histórico git via `reusable-security-scan.yml` |
+| `sast.yml` | `push` em `main`, `workflow_dispatch` | análise estática do filesystem via `reusable-sast.yml` |
+| `comments-scan.yml` | eventos de `issue_comment`, `issues`, revisões e comentários de PR + `workflow_dispatch` | procura de segredos em issues, PRs e comentários via `reusable-comments-scan.yml`, sem cron próprio para não gastar minutos de Actions |
+| `docker.yml` | `push` em `main` e `workflow_dispatch` | build e publicação da imagem em `ghcr.io/juninmd/role-radar-app` via `reusable-docker-build.yml` |
+
+Todos os workflows declaram `permissions:` explícitas no topo (menor privilégio) e os fluxos com `pull_request` usam `concurrency` com `cancel-in-progress: true`. O repositório não publica releases versionadas, então o guardrail de release-drafter não se aplica.
+
 ## Uso
 
 ```sh
