@@ -6,7 +6,7 @@ import {
   weekendDays,
 } from "../data.js";
 import { openDetail } from "../detail.js";
-import { setFilters, setLayout, state, toggleFav } from "../state.js";
+import { setFilters, setLayout, setPlay, state, toggleFav } from "../state.js";
 import {
   addDays,
   CATS,
@@ -474,6 +474,21 @@ export function renderExplore(root, items) {
           { class: "muted small" },
           `${items.length} ${items.length === 1 ? "rolê" : "rolês"}`,
         ),
+        state.filters.when === "fds"
+          ? h(
+              "button",
+              {
+                type: "button",
+                class: "btn small primary",
+                id: "montar-fds",
+                onclick: () => {
+                  state.view = "decide";
+                  setPlay("fds");
+                },
+              },
+              "🗓️ Montar meu fim de semana",
+            )
+          : null,
         alertLink(),
       ),
       body,

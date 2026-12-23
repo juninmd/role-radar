@@ -169,6 +169,143 @@ progress {
   }
 }
 
+/* ── Fim de semana montado ── */
+.plan-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.plan-quiz {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+.plan-quiz h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.plan-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.plan-sum p {
+  margin: 0;
+}
+.plan-sum b {
+  font: 700 1.15rem var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.plan-sum small {
+  display: block;
+}
+.plan-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.plan-dayhead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+.plan-dayhead h3 {
+  margin: 0;
+}
+.plan-dayhead p {
+  margin: 0;
+  flex-basis: 100%;
+}
+.plan-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0 0 0 16px;
+  border-left: 2px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.plan-item {
+  position: relative;
+}
+.plan-item::before {
+  content: "";
+  position: absolute;
+  left: -23px;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--cat);
+  border: 2px solid var(--bg-2);
+}
+.plan-time {
+  margin: 0 0 4px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.plan-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--glass-hi);
+  padding: 8px;
+}
+.plan-open {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.plan-thumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  background: color-mix(in srgb, var(--cat) 28%, transparent);
+}
+.plan-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.plan-txt > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.plan-price {
+  font-weight: 700;
+  color: var(--free-text);
+}
+.plan-swap {
+  margin-top: 6px;
+}
+.plan-hop {
+  margin: 0;
+}
+.plan-hop .link-btn {
+  text-align: left;
+}
+
 @media (max-width: 1100px) {
   .decide-view {
     grid-template-columns: 1fr;

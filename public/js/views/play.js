@@ -1,9 +1,23 @@
+import { applyFilters } from "../data.js";
 import { setPlay, state } from "../state.js";
 import { h } from "../util.js";
 import { renderDecide } from "./decide.js";
 import { renderDuel } from "./duel.js";
+import { renderPlan } from "./plan.js";
 
-/** "Me decide" tem dois modos: o sorteio ponderado e o duelo (antes era outra aba). */
+/**
+ * O plano já escolhe os dias: "hoje" ou uma data marcada na faixa deixaria o
+ * fim de semana vazio. Os outros filtros (cidade, busca, preço) valem.
+ */
+const planItems = () =>
+  applyFilters(
+    state.items,
+    { ...state.filters, kinds: ["evento"], when: "tudo", day: "" },
+    state.catalog.today,
+    state.favs,
+  );
+
+/** "Me decide" tem três modos: sorteio ponderado, duelo e o fim de semana montado. */
 export function renderPlay(root, items) {
   const btn = (id, label) =>
     h(
@@ -26,9 +40,11 @@ export function renderPlay(root, items) {
         { class: "seg", role: "group", "aria-label": "Modo" },
         btn("sorteio", "🎲 Sorteio"),
         btn("duelo", "⚔️ Duelo"),
+        btn("fds", "🗓️ Fim de semana"),
       ),
       stage,
     ),
   );
-  (state.play === "duelo" ? renderDuel : renderDecide)(stage, items);
+  if (state.play === "fds") renderPlan(stage, planItems());
+  else (state.play === "duelo" ? renderDuel : renderDecide)(stage, items);
 }

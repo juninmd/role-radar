@@ -332,6 +332,28 @@ export function filterIcsEvents(
   );
 }
 
+/**
+ * ?plano=<id>.<dia>,…: os rolês do fim de semana montado, cada um só no dia
+ * escolhido. Dia fora do período do evento é ignorado.
+ */
+export function planIcsEvents(
+  events: CatalogEvent[],
+  plano: string,
+): CatalogEvent[] {
+  const porId = new Map(events.map((e) => [e.id, e]));
+  return plano
+    .split(",")
+    .slice(0, 12)
+    .flatMap((par) => {
+      const [id = "", dia = ""] = par.trim().split(".");
+      const ev = porId.get(id);
+      if (!ev || dia < ev.date || dia > (ev.endDate ?? ev.date)) return [];
+      return /^\d{4}-\d{2}-\d{2}$/.test(dia)
+        ? [{ ...ev, date: dia, endDate: null }]
+        : [];
+    });
+}
+
 export function createHandler(
   publicDir = PUBLIC_DIR,
   build: (day: string) => Catalog = buildCatalog,
@@ -430,7 +452,11 @@ export function createHandler(
       const vivos = snap.catalog.events.filter((e) => e.status !== "cancelado");
       if (!params.size) snap.ics ??= buildIcs(vivos);
       const ics = params.size
-        ? buildIcs(filterIcsEvents(vivos, params))
+        ? buildIcs(
+            params.has("plano")
+              ? planIcsEvents(vivos, params.get("plano") ?? "")
+              : filterIcsEvents(vivos, params),
+          )
         : (snap.ics as string);
       return new Response(ics, {
         headers: {

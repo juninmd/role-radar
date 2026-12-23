@@ -114,6 +114,12 @@ export function fdsMessage(
           { text: "🌐 Ver no site", url: `${site}/#when=fds` },
           { text: "🆓 Só os grátis", url: `${site}/#when=fds&price=gratis` },
         ],
+        [
+          {
+            text: "🗓️ Montar meu fim de semana",
+            url: `${site}/#v=decide&m=fds`,
+          },
+        ],
       ]
     : [];
   return {
