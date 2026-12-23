@@ -40,8 +40,8 @@ const SECURITY_HEADERS = {
   "content-security-policy": CSP,
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
-  // A tela nunca usa câmera, microfone nem localização.
-  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  // Localização só para a própria página: o botão "Perto de mim" depende dela.
+  "permissions-policy": "camera=(), microphone=(), geolocation=(self)",
 };
 
 // Aceita gzip se algum item da lista for "gzip" sem q=0 (recusa explícita).

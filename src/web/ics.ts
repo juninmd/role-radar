@@ -31,6 +31,20 @@ function fold(line: string): string {
   return out.join(CRLF);
 }
 
+/**
+ * Duração pelo término que a bilheteria informa ("22:00" a "04:00" = 6 h, já
+ * no dia seguinte). "00:00" costuma ser campo vazio da fonte, e mais de 12 h é
+ * dado trocado: nos dois casos fica a suposição de 3 h.
+ */
+function durationMs(e: CatalogEvent): number {
+  if (e.endDate || !e.time || e.endTime === "00:00") return TIMED_DURATION_MS;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(e.endTime ?? ""))
+    return TIMED_DURATION_MS;
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const dur = (min(e.endTime as string) - min(e.time) + 1440) % 1440;
+  return dur > 0 && dur <= 720 ? dur * 60_000 : TIMED_DURATION_MS;
+}
+
 const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replaceAll("-", "");
 /** Hora sem fuso (floating): o calendário mostra no fuso do aparelho, que na região é o mesmo. */
@@ -53,7 +67,7 @@ function eventLines(e: CatalogEvent, dtstamp: string): string[] {
       e.endDate && e.endDate > e.date
         ? new Date(`${e.endDate}T${e.time}:00Z`)
         : start;
-    lines.push(`DTEND:${local(new Date(fim.getTime() + TIMED_DURATION_MS))}`);
+    lines.push(`DTEND:${local(new Date(fim.getTime() + durationMs(e)))}`);
   } else {
     // DTEND de dia inteiro é exclusivo: o último dia precisa de +1.
     const last = new Date(`${e.endDate ?? e.date}T00:00:00Z`);

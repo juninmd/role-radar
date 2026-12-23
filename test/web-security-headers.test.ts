@@ -20,3 +20,12 @@ test("405 também carrega os cabeçalhos de segurança", () => {
     get("/api/catalog", "POST").headers.get("x-content-type-options"),
   ).toBe("nosniff");
 });
+
+// "Perto de mim" chama navigator.geolocation: com geolocation=() o navegador
+// nega antes de perguntar, e o botão só dizia "Sem permissão de localização".
+test("a página pode pedir a localização; câmera e microfone seguem fechados", () => {
+  const pp = get("/").headers.get("permissions-policy") ?? "";
+  expect(pp).toContain("geolocation=(self)");
+  expect(pp).toContain("camera=()");
+  expect(pp).toContain("microphone=()");
+});
