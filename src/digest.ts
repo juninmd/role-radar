@@ -89,6 +89,7 @@ import type { WeatherMap } from "./web/catalog.ts";
 import { safeUrl, spotPlaces } from "./web/catalog.ts";
 import { type Category, categorize, parsePrice } from "./web/classify.ts";
 import { geocodePlaces } from "./web/geocode.ts";
+import { durationMs } from "./web/ics.ts";
 import { CITY_COORDS, distanceKm, resolveCity } from "./web/places.ts";
 import { loadSnapshot, saveSnapshot } from "./web/store.ts";
 import { vendaEm } from "./web/vendas.ts";
@@ -198,16 +199,16 @@ export function quando(iso: string, today?: string): string {
 }
 
 /** Hora local "20261030T210000" (o fuso vai no ctz); sem hora, só o dia. */
-const gcalStamp = (date: string, time: string | null, plusH = 0) => {
+const gcalStamp = (date: string, time: string | null, plusMs = 0) => {
   if (!time) return date.replace(/-/g, "");
-  const d = new Date(`${date}T${time}:00Z`);
-  d.setUTCHours(d.getUTCHours() + plusH);
+  const d = new Date(Date.parse(`${date}T${time}:00Z`) + plusMs);
   return `${d.toISOString().slice(0, 19).replace(/[-:]/g, "")}`;
 };
 
 /**
  * Link "adicionar ao Google Agenda" (action=TEMPLATE): abre o evento já
- * preenchido. Sem horário vira evento de dia inteiro; com horário, 3h de duração.
+ * preenchido. Sem horário vira evento de dia inteiro; com horário, vai até o
+ * término informado, ou 3h depois.
  */
 export function calendarUrl(ev: Event): string {
   const ini = gcalStamp(ev.date, ev.time);
@@ -216,7 +217,11 @@ export function calendarUrl(ev: Event): string {
     ? gcalStamp(
         ev.end_date && ev.end_date > ev.date ? ev.end_date : ev.date,
         ev.time,
-        3,
+        durationMs({
+          time: ev.time,
+          endTime: ev.end_time,
+          endDate: ev.end_date,
+        }),
       )
     : addDays(ev.end_date ?? ev.date, 1).replace(/-/g, "");
   const q = new URLSearchParams({

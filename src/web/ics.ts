@@ -33,16 +33,24 @@ function fold(line: string): string {
 
 /**
  * Duração pelo término que a bilheteria informa ("22:00" a "04:00" = 6 h, já
- * no dia seguinte). "00:00" costuma ser campo vazio da fonte, e mais de 12 h é
- * dado trocado: nos dois casos fica a suposição de 3 h.
+ * no dia seguinte). "00:00" costuma ser campo vazio da fonte, e virar a noite
+ * por mais de 12 h é dado trocado: nos dois casos fica a suposição de 3 h.
+ * Mesma regra de `durationMin` em public/js/detail.js.
  */
-function durationMs(e: CatalogEvent): number {
+export function durationMs(e: {
+  time: string | null;
+  endTime?: string | null;
+  endDate?: string | null;
+}): number {
   if (e.endDate || !e.time || e.endTime === "00:00") return TIMED_DURATION_MS;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(e.endTime ?? ""))
     return TIMED_DURATION_MS;
   const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-  const dur = (min(e.endTime as string) - min(e.time) + 1440) % 1440;
-  return dur > 0 && dur <= 720 ? dur * 60_000 : TIMED_DURATION_MS;
+  const dur = min(e.endTime as string) - min(e.time);
+  // No mesmo dia vale qualquer duração: feira das 9h às 22h tem mesmo 13 h.
+  if (dur > 0) return dur * 60_000;
+  const virada = dur + 1440;
+  return dur < 0 && virada <= 720 ? virada * 60_000 : TIMED_DURATION_MS;
 }
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
