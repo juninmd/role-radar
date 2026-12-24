@@ -17,6 +17,9 @@ export function voterId() {
   return id;
 }
 
+/** Agenda .ics só com os rolês da lista (para o grupo combinar no calendário). */
+export const listIcsUrl = (code) => `/l/${encodeURIComponent(code)}/agenda.ics`;
+
 /** Só eventos com id de banco entram numa lista (filme e lugar fixo não). */
 export const listable = (items) =>
   items.filter((it) => it.kind === "evento" && /^[a-f0-9]{8,64}$/i.test(it.id));
@@ -170,6 +173,17 @@ function render(list) {
     h(
       "div",
       { class: "actions" },
+      evs.length
+        ? h(
+            "a",
+            {
+              class: "btn",
+              href: listIcsUrl(list.code),
+              title: "Baixa um .ics só com os rolês desta lista",
+            },
+            "📅 Pôr a lista na agenda",
+          )
+        : null,
       h(
         "button",
         {
