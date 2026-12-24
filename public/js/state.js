@@ -14,6 +14,7 @@ const LEGACY = {
   duelo: { view: "decide", play: "duelo" },
 };
 const LAYOUTS = ["cards", "lista"];
+const PLAYS = ["sorteio", "duelo", "fds"];
 
 export const DEFAULT_FILTERS = {
   q: "",
@@ -55,7 +56,7 @@ export const state = {
   layout: LAYOUTS.includes(store.get("rr:layout", ""))
     ? store.get("rr:layout", "")
     : "cards",
-  play: "sorteio", // modo do Me decide: sorteio | duelo
+  play: "sorteio", // modo do Me decide: sorteio | duelo | fds
   rings: store.get("rr:rings", true) !== false, // anéis de distância no mapa
   filters: structuredClone(DEFAULT_FILTERS),
   origin: null, // { name, lat, lng }
@@ -93,7 +94,7 @@ export function setLayout(layout) {
 }
 
 export function setPlay(play) {
-  state.play = play === "duelo" ? "duelo" : "sorteio";
+  state.play = PLAYS.includes(play) ? play : "sorteio";
   emit();
 }
 
@@ -114,7 +115,8 @@ export function toggleFav(id) {
 function writeHash() {
   const p = new URLSearchParams();
   if (state.view !== "explorar") p.set("v", state.view);
-  if (state.view === "decide" && state.play === "duelo") p.set("m", "duelo");
+  if (state.view === "decide" && state.play !== "sorteio")
+    p.set("m", state.play);
   for (const [k, v] of Object.entries(state.filters)) {
     const def = DEFAULT_FILTERS[k];
     if (JSON.stringify(v) === JSON.stringify(def)) continue;
@@ -136,7 +138,7 @@ export function readHash() {
     if (old.layout) state.layout = old.layout;
     if (old.play) state.play = old.play;
   }
-  if (p.get("m") === "duelo") state.play = "duelo";
+  if (PLAYS.includes(p.get("m"))) state.play = p.get("m");
   for (const k of Object.keys(DEFAULT_FILTERS)) {
     if (!p.has(k)) continue;
     const raw = p.get(k) ?? "";

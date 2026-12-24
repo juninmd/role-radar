@@ -50,7 +50,11 @@ Leaflet com tiles do OpenStreetMap em tema escuro, anéis de 10, 50 e 100 km e l
 
 ### 🎲 Me decide
 
-Dois modos: **Sorteio** (quiz de com quem, vibe, quando, orçamento e distância, que vira um ranking com % de match e uma roleta ponderada) e **Duelo** ("esse ou esse?" até sobrar um).
+Três modos: **Sorteio** (quiz de com quem, vibe, quando, orçamento e distância, que vira um ranking com % de match e uma roleta ponderada), **Duelo** ("esse ou esse?" até sobrar um) e **Fim de semana**.
+
+**🗓️ Fim de semana** monta sexta, sábado e domingo de uma vez, a partir de cinco respostas (com quem, vibe, quanto por pessoa, ritmo e distância). Horários não se cruzam, o caminho entre um rolê e outro entra na conta, há pelo menos 8 h de descanso entre os dias, o total fica dentro do orçamento e, com 60% ou mais de chance de chuva, o que é ao ar livre perde pontos. **🔄 Trocar** muda um rolê e mantém os outros, **📨 Mandar para a galera** vira votação e **📅 Pôr tudo na agenda** baixa cada rolê no dia escolhido. O link direto é `/#v=decide&m=fds`, e o post de quinta no Telegram leva até ele.
+
+![Fim de semana montado](docs/screenshots/fim-de-semana.webp)
 
 ![Aba Me decide](docs/screenshots/decide.webp)
 
@@ -66,7 +70,7 @@ Quando o mesmo rolê está à venda em mais de uma bilheteria, o detalhe mostra 
 
 Com favoritos salvos, **📨 Mandar para a galera** cria uma lista com link próprio (`/l/<código>`): cada amigo toca no que topa, sem conta, e todo mundo vê a contagem. A lista some quando o último rolê dela passa.
 
-**Rotas:** `/` (app), `/e/<id>` (link próprio do evento: a prévia do WhatsApp mostra capa, data e local), `/l/<código>` (lista para votar; API em `/api/listas`), `/local/<slug>` (página do lugar, com prévia própria no WhatsApp), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`), `/health` e `/status?chave=<STATUS_KEY>` (painel interno com a saúde das fontes; `/api/status` em JSON).
+**Rotas:** `/` (app), `/e/<id>` (link próprio do evento: a prévia do WhatsApp mostra capa, data e local), `/l/<código>` (lista para votar; API em `/api/listas`), `/local/<slug>` (página do lugar, com prévia própria no WhatsApp), `/api/catalog` (JSON), `/agenda.ics` (Google, Apple ou Outlook; aceita `?ids=`, `?cidade=`, `?cat=`, `?preco=gratis|50|100` e `semPreco=1`; `?plano=<id>.<dia>,…` traz só esses rolês, cada um no dia escolhido), `/health` e `/status?chave=<STATUS_KEY>` (painel interno com a saúde das fontes; `/api/status` em JSON).
 
 > Os prints usam dados de exemplo gerados localmente.
 
