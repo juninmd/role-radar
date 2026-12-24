@@ -245,6 +245,41 @@
   }
 }
 
+/* Notebook (901 a 1439px): o topo é fixo e os filtros grudam a 104px, contando
+   com uma linha só. Com a frase da região e seis contadores ele quebrava em duas
+   ou mais (395px de altura a 1024px) e cobria o começo dos filtros. */
+@media (min-width: 901px) {
+  .topbar,
+  .stats,
+  .top-actions {
+    flex-wrap: nowrap;
+  }
+  .brand,
+  .top-actions .btn {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 901px) and (max-width: 1439px) {
+  /* "No filtro" repete a contagem do painel de filtros e de Cards/Lista. */
+  .region-label,
+  .stat:last-child {
+    display: none;
+  }
+}
+@media (min-width: 901px) and (max-width: 1199px) {
+  .topbar {
+    gap: 14px;
+  }
+  .stat {
+    min-width: 0;
+    padding: 4px 8px;
+  }
+  .top-actions .hide-xs,
+  .top-actions .hide-sm {
+    display: none;
+  }
+}
+
 /* Topbar no celular: os contadores viram uma linha de texto (.mobile-sum). */
 .mobile-sum {
   display: none;
