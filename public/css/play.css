@@ -220,6 +220,9 @@ progress {
   margin: 0;
   flex-basis: 100%;
 }
+.plan-dayhead .plan-route {
+  margin-left: auto;
+}
 .plan-list {
   list-style: none;
   margin: 14px 0 0;
