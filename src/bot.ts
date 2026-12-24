@@ -38,7 +38,7 @@ import { parseDataBr } from "./sources/comum.ts";
 import { sendTelegramTo } from "./telegram.ts";
 import type { WeatherMap } from "./web/catalog.ts";
 import { CATEGORIES, type Category, categorize } from "./web/classify.ts";
-import { resolveCity } from "./web/places.ts";
+import { resolveCities, resolveCity } from "./web/places.ts";
 import { loadSnapshot } from "./web/store.ts";
 
 const TZ = "America/Sao_Paulo";
@@ -254,7 +254,7 @@ export function handleCommand(
         "/fds — Sexta, sábado e domingo, com o tempo de cada dia",
         "/dia 31/12 — Rolês de qualquer data futura (também /dia réveillon)",
         "/categoria show|teatro|cinema|comedia|infantil|esporte|festa|gastronomia|cultura|outros|todas — Filtra por categoria",
-        "/silenciar <cidade> — Alterna o silenciamento de uma cidade",
+        "/silenciar <cidade> — Liga/desliga cidades (aceita várias, separadas por vírgula)",
         "/lembretes — Rolês que vou te lembrar na véspera",
         "/alerta <artista, local ou tipo> [em <cidade>] — Aviso quando aparecer rolê assim",
         "/alertas — Suas buscas salvas (/desalertar <n> apaga)",
@@ -392,34 +392,52 @@ export function handleCommand(
           },
         ];
       }
-      // O filtro compara com o nome do radar: "ribeirao preto/SP" vira "Ribeirão Preto".
-      const conhecida = resolveCity(cidade);
-      const cityN = norm(conhecida ?? cidade);
-      const idx = prefs.silenced_cities.findIndex(
-        (c) => norm(resolveCity(c) ?? c) === cityN,
-      );
-      if (idx >= 0) {
-        const removida = prefs.silenced_cities.splice(idx, 1)[0];
-        setChatPreferences(prefs);
-        return [
-          {
-            text: `🔔 Cidade *${mdSafe(removida)}* reativada! Seus eventos voltarão a aparecer.`,
-          },
-        ];
+      // Nome antigo já salvo sai pelo texto inteiro; o resto pode trazer várias
+      // cidades de uma vez ("Franca, Batatais e Ribeirão Preto"). O filtro
+      // compara com o nome do radar: "ribeirao preto/SP" vira "Ribeirão Preto".
+      const salva = (nome: string) =>
+        prefs.silenced_cities.findIndex(
+          (c) => norm(resolveCity(c) ?? c) === norm(nome),
+        );
+      const pedidas = resolveCities(cidade);
+      const alvos = pedidas.length || salva(cidade) < 0 ? pedidas : [cidade];
+      const naoConheco = cidade
+        .split(/[,;\n]|\s+e\s+/i)
+        .map((t) => t.trim())
+        .filter((t) => t && !resolveCity(t) && !alvos.includes(t));
+      // Só pontuação: nada a silenciar, mas a resposta não pode sair vazia.
+      if (!alvos.length && !naoConheco.length) naoConheco.push(cidade);
+      const silenciadas: string[] = [];
+      const reativadas: string[] = [];
+      for (const alvo of alvos) {
+        const idx = salva(alvo);
+        if (idx >= 0) reativadas.push(...prefs.silenced_cities.splice(idx, 1));
+        else {
+          prefs.silenced_cities.push(alvo);
+          silenciadas.push(alvo);
+        }
       }
-      if (!conhecida)
-        return [
-          {
-            text: `⚠️ Não conheço a cidade *${mdSafe(cidade)}*, então nada mudou. Escreva o nome completo, como \`/silenciar Ribeirão Preto\`.`,
-          },
-        ];
-      prefs.silenced_cities.push(conhecida);
-      setChatPreferences(prefs);
-      return [
-        {
-          text: `🔕 Cidade *${mdSafe(conhecida)}* silenciada! Eventos de lá não serão exibidos.`,
-        },
-      ];
+      if (alvos.length) setChatPreferences(prefs);
+      const negrito = (cs: string[]) =>
+        cs.map((c) => `*${mdSafe(c)}*`).join(", ");
+      const linhas: string[] = [];
+      if (silenciadas.length)
+        linhas.push(
+          silenciadas.length > 1
+            ? `🔕 Cidades ${negrito(silenciadas)} silenciadas! Eventos de lá não serão exibidos.`
+            : `🔕 Cidade ${negrito(silenciadas)} silenciada! Eventos de lá não serão exibidos.`,
+        );
+      if (reativadas.length)
+        linhas.push(
+          reativadas.length > 1
+            ? `🔔 Cidades ${negrito(reativadas)} reativadas! Seus eventos voltarão a aparecer.`
+            : `🔔 Cidade ${negrito(reativadas)} reativada! Seus eventos voltarão a aparecer.`,
+        );
+      if (naoConheco.length)
+        linhas.push(
+          `⚠️ Não conheço a cidade ${negrito(naoConheco)}${alvos.length ? "" : ", então nada mudou"}. Escreva o nome completo, como \`/silenciar Ribeirão Preto\`.`,
+        );
+      return [{ text: linhas.join("\n") }];
     }
 
     default:

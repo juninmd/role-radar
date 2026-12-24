@@ -62,6 +62,24 @@ export function resolveCity(label: string | null): string | null {
   return BY_LENGTH.find(({ key }) => palavras.includes(key))?.city ?? null;
 }
 
+/**
+ * Todas as cidades da região citadas no texto, na ordem em que aparecem
+ * ("Franca, Ribeirão Preto e Batatais"). O nome achado sai do texto antes do
+ * próximo, para "Ribeirão Preto" não contar de novo como outra cidade.
+ */
+export function resolveCities(label: string): string[] {
+  const achadas: { city: string; at: number }[] = [];
+  let texto = comPalavras(label);
+  for (const { city, key } of BY_LENGTH) {
+    const at = texto.indexOf(key);
+    if (at < 0) continue;
+    achadas.push({ city, at });
+    // Mesmo tamanho: a posição das outras cidades não muda.
+    texto = texto.replaceAll(key, ` ${"#".repeat(key.length - 2)} `);
+  }
+  return achadas.sort((a, b) => a.at - b.at).map((c) => c.city);
+}
+
 /** Distância em km entre dois pontos (haversine). */
 export function distanceKm(a: LatLng, b: LatLng): number {
   const rad = (d: number) => (d * Math.PI) / 180;

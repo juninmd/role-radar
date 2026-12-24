@@ -77,3 +77,31 @@ test("/silenciar ainda desliga um nome antigo que já estava salvo", () => {
   expect(cmd("silenciar", "Ribeirão Preto")).toContain("reativada");
   expect(prefs().silenced_cities).toEqual([]);
 });
+
+// "/silenciar Franca, Batatais" silenciava só uma, e a outra seguia aparecendo.
+test("/silenciar aceita várias cidades na mesma mensagem", () => {
+  const txt = cmd("silenciar", "franca, Batatais e ribeirao preto");
+  expect(txt).toContain("*Franca*, *Batatais*, *Ribeirão Preto* silenciadas");
+  expect(prefs().silenced_cities).toEqual([
+    "Franca",
+    "Batatais",
+    "Ribeirão Preto",
+  ]);
+
+  // Alterna cada uma, e avisa o que não conhece sem perder o resto.
+  const outra = cmd("silenciar", "Batatais, Uberaba e Lugar Nenhum");
+  expect(outra).toContain("*Uberaba* silenciada");
+  expect(outra).toContain("*Batatais* reativada");
+  expect(outra).toContain("Não conheço a cidade *Lugar Nenhum*.");
+  expect(prefs().silenced_cities).toEqual([
+    "Franca",
+    "Ribeirão Preto",
+    "Uberaba",
+  ]);
+});
+
+test("/silenciar com a mesma cidade repetida não liga e desliga", () => {
+  cmd("silenciar", "Franca, franca/SP");
+  expect(prefs().silenced_cities).toEqual(["Franca"]);
+  expect(cmd("silenciar", ",")).toContain("nada mudou");
+});
