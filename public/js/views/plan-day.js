@@ -1,10 +1,44 @@
 import { nearbyFood, openDetail } from "../detail.js";
 import { state } from "../state.js";
-import { CATS, fmtKm, fmtWeather, h, RAIN_ALERT, safeUrl } from "../util.js";
+import {
+  CATS,
+  fmtKm,
+  fmtWeather,
+  h,
+  link,
+  RAIN_ALERT,
+  safeUrl,
+} from "../util.js";
 import { travelMin } from "./plan-score.js";
 
 export const reais = (n) =>
   `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+/** Endereço completo > local + cidade > pino exato > centro da cidade. */
+const stopPlace = (it) => {
+  if (it.address) return [it.address, it.city].filter(Boolean).join(", ");
+  if (it.venue) return [it.venue, it.city, "SP"].filter(Boolean).join(", ");
+  if (it.pin && !it.pin.approx) return `${it.pin.lat},${it.pin.lng}`;
+  return it.city ? `${it.city}, SP` : null;
+};
+
+/** Link do Google Maps com os rolês do dia na ordem do plano (até 10 paradas). */
+export function dayRouteUrl(picks) {
+  const route = picks
+    .map((p) => stopPlace(p.it))
+    .filter(Boolean)
+    .slice(0, 10);
+  if (!route.length) return null;
+  const params = new URLSearchParams({ api: "1", travelmode: "driving" });
+  if (route.length === 1) params.set("destination", route[0]);
+  else {
+    params.set("origin", route[0]);
+    params.set("destination", route.at(-1));
+    // Com três paradas, a do meio entra como waypoint.
+    if (route.length > 2) params.set("waypoints", route.slice(1, -1).join("|"));
+  }
+  return `https://www.google.com/maps/dir/?${params}`;
+}
 
 /** ["Sexta-feira", "25/12"] */
 const dayName = (iso) => {
@@ -137,6 +171,7 @@ export function dayColumn(d, usedFood, onSwap) {
     if (food) usedFood.add(food.it.id);
     return food;
   };
+  const route = dayRouteUrl(d.picks);
   return h(
     "section",
     { class: "plan-day glass pad", "aria-labelledby": `plan-${d.day}` },
@@ -145,6 +180,7 @@ export function dayColumn(d, usedFood, onSwap) {
       { class: "plan-dayhead" },
       h("h3", { id: `plan-${d.day}` }, semana),
       h("span", { class: "pill" }, data),
+      route ? link(route, "🗺️ Rota do dia", "btn small ghost plan-route") : null,
       d.weather
         ? h(
             "p",
