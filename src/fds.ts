@@ -4,6 +4,7 @@ import { agendaTitle, humanDay, mdSafe } from "./digest.ts";
 import { linhaClima, type Previsao } from "./sources/clima.ts";
 import type { TelegramButton } from "./telegram.ts";
 import type { WeatherMap } from "./web/catalog.ts";
+import { parsePrice } from "./web/classify.ts";
 
 /** Até quantos rolês por dia no post do fim de semana. */
 export const FDS_POR_DIA = 5;
@@ -76,15 +77,45 @@ export interface FdsOptions {
   site?: string;
 }
 
-const linha = (ev: Event) => {
+/** Selo de evento de vários dias no dia que está sendo listado. */
+export function situacaoDoEvento(ev: Event, dia: string): string | null {
+  if (!ev.end_date || ev.end_date <= ev.date) return null;
+  if (dia === ev.end_date) return "🏁 último dia";
+  if (dia === ev.date) return "🎪 começa hoje";
+  return "🎪 em cartaz";
+}
+
+const linha = (ev: Event, dia: string) => {
   const where = [ev.venue, ev.city].filter(Boolean).join(", ");
   const preco = ev.status === "esgotado" ? "esgotado" : ev.price;
-  const bits = [ev.time, where, preco]
+  const bits = [situacaoDoEvento(ev, dia), ev.time, where, preco]
     .filter(Boolean)
     .map((s) => mdSafe(String(s)))
     .join(" · ");
   return `• ${agendaTitle(ev)}${bits ? `\n  ${bits}` : ""}`;
 };
+
+/** Resumo do fim de semana: rolês únicos, grátis disponíveis e últimos dias. */
+export function resumoDoFds(
+  grupos: Map<string, Event[]>,
+  dias: string[],
+): string | null {
+  const unicos = new Map<string, Event>();
+  for (const evs of grupos.values())
+    for (const ev of evs) unicos.set(ev.id, ev);
+  if (!unicos.size) return null;
+  const evs = [...unicos.values()];
+  const gratis = evs.filter(
+    (ev) => ev.status !== "esgotado" && parsePrice(ev.price) === 0,
+  ).length;
+  const fechando = evs.filter(
+    (ev) => ev.end_date && ev.end_date > ev.date && dias.includes(ev.end_date),
+  ).length;
+  const partes = [`${evs.length} ${evs.length === 1 ? "rolê" : "rolês"}`];
+  if (gratis) partes.push(`${gratis} grátis`);
+  if (fechando) partes.push(`${fechando} no último dia`);
+  return partes.join(" · ");
+}
 
 /**
  * O post "Seu fim de semana": sexta, sábado e domingo separados, com o tempo
@@ -105,7 +136,10 @@ export function fdsMessage(
     const tempo = p ? ` · ${linhaClima(p)}` : "";
     const resto =
       evs.length > limite ? `\n  _e mais ${evs.length - limite} no site_` : "";
-    return `📆 *${humanDay(dia)}*${tempo}\n${evs.slice(0, limite).map(linha).join("\n")}${resto}`;
+    return `📆 *${humanDay(dia)}*${tempo}\n${evs
+      .slice(0, limite)
+      .map((ev) => linha(ev, dia))
+      .join("\n")}${resto}`;
   });
   const site = (opts.site ?? env.publicUrl).replace(/\/$/, "");
   const buttons: TelegramButton[][] = /^https?:\/\//.test(site)
@@ -122,8 +156,9 @@ export function fdsMessage(
         ],
       ]
     : [];
+  const resumo = resumoDoFds(grupos, dias);
   return {
-    text: `🎉 *Seu fim de semana*\n\n${blocos.join("\n\n")}`,
+    text: `🎉 *Seu fim de semana*${resumo ? `\n_${resumo}_` : ""}\n\n${blocos.join("\n\n")}`,
     buttons,
   };
 }
