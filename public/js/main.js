@@ -1,5 +1,6 @@
 import {
   applyFilters,
+  covers,
   enrich,
   fetchCatalog,
   toItems,
@@ -89,7 +90,8 @@ function renderStats(visible) {
   $("stats").replaceChildren(
     stat(ev.length, ev.length === 1 ? "rolê" : "rolês"),
     stat(ev.filter((it) => it.date === today).length, "hoje"),
-    stat(ev.filter((it) => wknd.includes(it.date)).length, "no fds"),
+    // Mesmo recorte do filtro "fds": exposição em cartaz desde segunda também conta.
+    stat(ev.filter((it) => covers(it, wknd[0], wknd.at(-1))).length, "no fds"),
     stat(ev.filter((it) => it.priceMin === 0).length, "grátis"),
     stat(ev.filter((it) => it.isNew).length, "novos"),
     stat(visible, "no filtro"),

@@ -37,7 +37,8 @@ export interface Alert extends AlertQuery {
   chat_id: string;
 }
 
-const CATEGORIES: Record<string, Category> = {
+/** Jeito de escrever (sem acento) → categoria; vale para /alerta e /categoria. */
+export const CATEGORY_ALIASES: Record<string, Category> = {
   show: "show",
   shows: "show",
   festa: "festa",
@@ -78,7 +79,7 @@ export function parseAlert(text: string): AlertQuery | null {
     rest = "";
   }
   const key = norm(rest).replace(/[-_]/g, " ").trim();
-  const category = CATEGORIES[key] ?? null;
+  const category = CATEGORY_ALIASES[key] ?? null;
   const term = category ? "" : Array.from(rest).slice(0, MAX_TERM).join("");
   if (!term && !city && !category) return null;
   return { term, city, category };
@@ -127,7 +128,9 @@ export function decodeAlertPayload(payload: string): AlertQuery | null {
   if (parts.length !== 3) return null;
   const [termRaw, cityRaw, catRaw] = parts;
   const city = cityRaw ? resolveCity(cityRaw) : null;
-  const category = (Object.values(CATEGORIES) as string[]).includes(catRaw)
+  const category = (Object.values(CATEGORY_ALIASES) as string[]).includes(
+    catRaw,
+  )
     ? (catRaw as Category)
     : null;
   const term = Array.from(termRaw.replace(/[\r\n\t]/g, " ").trim())

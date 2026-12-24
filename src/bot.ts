@@ -2,6 +2,7 @@ import {
   type AlertQuery,
   addAlert,
   alertsFor,
+  CATEGORY_ALIASES,
   decodeAlertPayload,
   describeAlert,
   MAX_ALERTS_PER_CHAT,
@@ -36,7 +37,8 @@ import { fdsMessage, weekendDays } from "./fds.ts";
 import { parseDataBr } from "./sources/comum.ts";
 import { sendTelegramTo } from "./telegram.ts";
 import type { WeatherMap } from "./web/catalog.ts";
-import { categorize } from "./web/classify.ts";
+import { CATEGORIES, type Category, categorize } from "./web/classify.ts";
+import { resolveCity } from "./web/places.ts";
 import { loadSnapshot } from "./web/store.ts";
 
 const TZ = "America/Sao_Paulo";
@@ -102,6 +104,31 @@ export function parseDiaArg(arg: string, today: string): string | null {
   if (iso) return iso >= today ? iso : null;
   const quando = parseDataBr(nomes[t] ?? arg, today);
   return quando && quando.date >= today ? quando.date : null;
+}
+
+/**
+ * "Comédia, shows" ou "show|teatro" → categorias. O que não existe volta em
+ * `unknown`, para a resposta dizer o que ficou de fora.
+ */
+export function parseCategories(text: string): {
+  found: Category[];
+  unknown: string[];
+} {
+  const words = norm(text)
+    .replace(/stand[\s-]*up/g, "comedia")
+    .split(/[\s|,;/]+/)
+    .filter((w) => w && w !== "e");
+  const found = new Set<Category>();
+  const unknown: string[] = [];
+  for (const w of words) {
+    const cat =
+      CATEGORIES.find((c) => c === w || `${c}s` === w) ??
+      // Object.hasOwn: "constructor" não é categoria.
+      (Object.hasOwn(CATEGORY_ALIASES, w) ? CATEGORY_ALIASES[w] : null);
+    if (cat) found.add(cat);
+    else unknown.push(w);
+  }
+  return { found: [...found], unknown };
 }
 
 /** Bloco "📆 dia + uma linha por rolê", o mesmo do /semana. */
@@ -336,33 +363,22 @@ export function handleCommand(
           },
         ];
       }
-      const validCats = [
-        "cinema",
-        "show",
-        "teatro",
-        "comedia",
-        "infantil",
-        "esporte",
-        "festa",
-        "gastronomia",
-        "cultura",
-        "outros",
-      ];
-      const requested = cmd.args
-        .map((a) => a.toLowerCase().trim())
-        .filter((a) => validCats.includes(a));
-      if (!requested.length) {
+      const { found, unknown } = parseCategories(cmd.args.join(" "));
+      if (!found.length) {
         return [
           {
-            text: `⚠️ Categoria inválida. Opções: ${validCats.join(", ")} ou 'todas'`,
+            text: `⚠️ Categoria inválida. Opções: ${CATEGORIES.join(", ")} ou 'todas'`,
           },
         ];
       }
-      prefs.filter_categories = requested;
+      prefs.filter_categories = found;
       setChatPreferences(prefs);
+      const fora = unknown.length
+        ? `\nNão conheço: ${unknown.map(mdSafe).join(", ")}.`
+        : "";
       return [
         {
-          text: `✅ Filtro atualizado! Apenas eventos das categorias: *${requested.join(", ")}* serão exibidos.`,
+          text: `✅ Filtro atualizado! Apenas eventos das categorias: *${found.join(", ")}* serão exibidos.${fora}`,
         },
       ];
     }
@@ -376,8 +392,12 @@ export function handleCommand(
           },
         ];
       }
-      const cityN = norm(cidade);
-      const idx = prefs.silenced_cities.findIndex((c) => norm(c) === cityN);
+      // O filtro compara com o nome do radar: "ribeirao preto/SP" vira "Ribeirão Preto".
+      const conhecida = resolveCity(cidade);
+      const cityN = norm(conhecida ?? cidade);
+      const idx = prefs.silenced_cities.findIndex(
+        (c) => norm(resolveCity(c) ?? c) === cityN,
+      );
       if (idx >= 0) {
         const removida = prefs.silenced_cities.splice(idx, 1)[0];
         setChatPreferences(prefs);
@@ -387,11 +407,17 @@ export function handleCommand(
           },
         ];
       }
-      prefs.silenced_cities.push(cidade);
+      if (!conhecida)
+        return [
+          {
+            text: `⚠️ Não conheço a cidade *${mdSafe(cidade)}*, então nada mudou. Escreva o nome completo, como \`/silenciar Ribeirão Preto\`.`,
+          },
+        ];
+      prefs.silenced_cities.push(conhecida);
       setChatPreferences(prefs);
       return [
         {
-          text: `🔕 Cidade *${mdSafe(cidade)}* silenciada! Eventos de lá não serão exibidos.`,
+          text: `🔕 Cidade *${mdSafe(conhecida)}* silenciada! Eventos de lá não serão exibidos.`,
         },
       ];
     }

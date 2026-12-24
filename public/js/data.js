@@ -168,11 +168,13 @@ export function monthsAhead(items, today) {
     .map(([month, n]) => ({ month, n }));
 }
 
+/** Festival de vários dias vale para qualquer dia que ele cubra. */
+export const covers = (it, from, to) =>
+  Boolean(it.date) && it.date <= to && (it.endDate ?? it.date) >= from;
+
 function matchesWhen(it, f, today) {
   if (!it.date) return true; // lugar fixo: sempre aberto pro radar
-  // Festival de vários dias vale para qualquer dia que ele cubra.
-  const overlaps = (from, to) =>
-    it.date <= to && (it.endDate ?? it.date) >= from;
+  const overlaps = (from, to) => covers(it, from, to);
   if (f.day) {
     const r = dayRange(f.day);
     return r ? overlaps(r[0], r[1]) : true;

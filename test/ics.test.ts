@@ -91,3 +91,19 @@ test("uma VEVENT por evento e UID estável", () => {
   expect(events(ics)).toBe(2);
   expect(unfold(ics)).toContain("UID:ev-1@role-radar\r\n");
 });
+
+// O término informado pela bilheteria era ignorado: todo rolê saía com 3 h.
+test("DTEND usa o término informado, inclusive depois da meia-noite", () => {
+  const fim = (over: Partial<CatalogEvent>) =>
+    /DTEND:(\S+)/.exec(unfold(buildIcs([{ ...base, ...over }], NOW)))?.[1];
+  expect(fim({ time: "20:00", endTime: "21:30" })).toBe("20261107T213000");
+  expect(fim({ time: "22:00", endTime: "04:00" })).toBe("20261108T040000");
+  // "00:00" é campo vazio da fonte; 23 h de duração é dado trocado.
+  expect(fim({ time: "20:00", endTime: "00:00" })).toBe("20261107T230000");
+  expect(fim({ time: "20:00", endTime: "19:00" })).toBe("20261107T230000");
+  expect(fim({ time: "20:00", endTime: "25:99" })).toBe("20261107T230000");
+  // Vários dias: "até 22:00" seria de qual dia? Fica a regra antiga.
+  expect(fim({ time: "20:00", endTime: "22:00", endDate: "2026-11-09" })).toBe(
+    "20261109T230000",
+  );
+});

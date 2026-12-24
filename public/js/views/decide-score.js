@@ -1,4 +1,4 @@
-import { applyFilters, weekendDays } from "../data.js";
+import { applyFilters, isOff, weekendDays } from "../data.js";
 import { state } from "../state.js";
 import { addDays, fmtKm } from "../util.js";
 
@@ -99,6 +99,8 @@ const surpriseNoise = (id) => {
 
 /** Nota e motivos de um item para as respostas. null = fora (filtro duro). */
 export function score(it, a, today) {
+  // Sortear um rolê esgotado ou cancelado não decide nada.
+  if (isOff(it)) return null;
   const reasons = [];
   if (a.when !== "qualquer" && it.date) {
     // Festival de vários dias vale para qualquer dia que cubra (como no radar).

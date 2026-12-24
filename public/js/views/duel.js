@@ -1,3 +1,4 @@
+import { isOff } from "../data.js";
 import { openDetail } from "../detail.js";
 import { state } from "../state.js";
 import { h, reducedMotion } from "../util.js";
@@ -37,7 +38,9 @@ function pick(root, items, winner) {
   root.querySelector(".duel-pair .card-hit, .champion .btn")?.focus();
 }
 
-export function renderDuel(root, items) {
+export function renderDuel(root, all) {
+  // Campeão esgotado ou cancelado seria um rolê a que não dá para ir.
+  const items = all.filter((it) => !isOff(it));
   if (items.length < 2) {
     root.replaceChildren(
       h(
@@ -47,6 +50,13 @@ export function renderDuel(root, items) {
       ),
     );
     return;
+  }
+  // A lista recarrega sozinha: rolê que esgotou no meio do duelo encerra a rodada.
+  if (duel) {
+    const porId = new Map(items.map((it) => [it.id, it]));
+    const vivos = [duel.champ, ...duel.queue].map((it) => porId.get(it.id));
+    if (vivos.every(Boolean)) [duel.champ, ...duel.queue] = vivos;
+    else duel = null;
   }
   if (!duel) start(items);
   const restart = h(
