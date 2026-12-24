@@ -36,7 +36,7 @@ const RULES: [Category, RegExp][] = [
   ],
   [
     "show",
-    /show|musica|banda|sertanej|rock|samba|pagode|forro|festival|tributo|\bcover\b|orquestra|concerto|acustico|turne|rap\b|funk|mpb|jazz|blues|coral|\bmcs?\b|\bdvd\b|metal|arrocha|trap\b|carreira|ao vivo|coldplay|imagine dragons/,
+    /show|musica|banda|sertanej|rock|samba|pagode|forro|festival|tributo|\bcover\b|orquestra|concerto|acustico|turne|rap\b|funk|mpb|jazz|blues|coral|\bmcs?\b|\bdvd\b|metal|arrocha|trap\b|carreira|ao vivo|candlelight|coldplay|imagine dragons/,
   ],
   [
     "gastronomia",
@@ -48,10 +48,19 @@ const RULES: [Category, RegExp][] = [
   ],
 ];
 
+const matchRule = (text: string) => {
+  const t = norm(text).replace(/[-_]/g, " ");
+  return RULES.find(([, re]) => re.test(t))?.[0];
+};
+
 /** Categoria por palavra-chave no título + local — determinístico, sem IA. */
 export function categorize(title: string, venue?: string | null): Category {
-  const text = norm(`${title} ${venue ?? ""}`).replace(/[-_]/g, " ");
-  return RULES.find(([, re]) => re.test(text))?.[0] ?? "outros";
+  const cat = matchRule(`${title} ${venue ?? ""}`) ?? "outros";
+  if (cat !== "teatro") return cat;
+  // "Tributo a Michael Jackson" no Teatro Municipal é show, não peça: o palco
+  // só decide quando o título não diz. "Festa" não conta: é nome comum de peça.
+  const peloTitulo = matchRule(title);
+  return peloTitulo && peloTitulo !== "festa" ? peloTitulo : cat;
 }
 
 const FREE = /gratis|gratuit|\bfree\b|entrada franca|entrada livre|sem custo/;
