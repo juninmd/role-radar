@@ -522,6 +522,28 @@ export function createHandler(
         "cache-control": "no-cache",
       });
     }
+    const listIcs = /^\/l\/([^/]+)\/agenda\.ics$/.exec(pathname);
+    if (listIcs) {
+      const code = listIcs[1];
+      const list = isListCode(code) ? getList(code) : null;
+      if (!list) return new Response("não encontrado", { status: 404 });
+      const ids = new Set(list.ids);
+      const evs = current()
+        .catalog.events.filter((e) => ids.has(e.id) && e.status !== "cancelado")
+        .sort(
+          (a, b) =>
+            a.date.localeCompare(b.date) ||
+            (a.time ?? "").localeCompare(b.time ?? ""),
+        );
+      return new Response(buildIcs(evs), {
+        headers: {
+          ...SECURITY_HEADERS,
+          "content-type": "text/calendar;charset=utf-8",
+          "content-disposition": 'attachment; filename="role-radar-lista.ics"',
+          "cache-control": "no-store",
+        },
+      });
+    }
     if (pathname.startsWith("/l/")) {
       const index = files.get("/index.html");
       if (!index) return new Response("não encontrado", { status: 404 });
