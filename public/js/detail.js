@@ -33,7 +33,6 @@ const mapsDir = (it) =>
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(it.pin && !it.pin.approx ? `${it.pin.lat},${it.pin.lng}` : `${it.venue ?? ""}, ${it.city ?? ""}, SP`)}`
     : null);
 
-/** Link "adicionar ao Google Agenda" (sem OAuth: é só um template de URL). */
 /** Abre o bot com /start lembrar_<id>: ele avisa na véspera. Só eventos. */
 export function reminderUrl(it, bot = state.catalog?.botUsername) {
   if (!bot || it.kind !== "evento" || !/^[a-f0-9]{8,64}$/i.test(it.id))
@@ -41,33 +40,40 @@ export function reminderUrl(it, bot = state.catalog?.botUsername) {
   return `https://t.me/${encodeURIComponent(bot)}?start=lembrar_${it.id}`;
 }
 
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Minutos até o término que a bilheteria informa, já no dia seguinte quando
+ * vira a noite ("22:00" a "04:00" = 6 h). Mesma regra do .ics (src/web/ics.ts):
+ * "00:00" costuma ser campo vazio, e virada de mais de 12 h é dado trocado.
+ */
+function durationMin(it) {
+  const chute = 180;
+  if (it.endDate || it.endTime === "00:00" || !HORA.test(it.endTime ?? ""))
+    return chute;
+  const min = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const dur = min(it.endTime) - min(it.time);
+  if (dur > 0) return dur;
+  return dur < 0 && dur + 1440 <= 720 ? dur + 1440 : chute;
+}
+
+/** Link "adicionar ao Google Agenda" (sem OAuth: é só um template de URL). */
 export function calendarUrl(it) {
   // Cancelado não vai para a agenda (o Telegram já esconde o botão).
   if (!it.date || it.status === "cancelado") return null;
   const d = it.date.replaceAll("-", "");
+  const last = it.endDate && it.endDate > it.date ? it.endDate : it.date;
   let dates = `${d}/${d}`;
-  if (it.time) {
-    const [hh, mm] = it.time.split(":").map(Number);
-    const start = `${d}T${String(hh).padStart(2, "0")}${String(mm).padStart(2, "0")}00`;
-    // Depois das 23h o fim cai no último minuto do dia, não volta a ser igual ao início.
-    let endH = Math.min(hh + 3, 23);
-    let endM = hh + 3 > 23 ? 59 : mm;
-    // Término informado pela página, no mesmo dia, vale mais que o chute de 3h.
-    if (
-      !it.endDate &&
-      /^\d{2}:\d{2}$/.test(it.endTime ?? "") &&
-      it.endTime > it.time
-    )
-      [endH, endM] = it.endTime.split(":").map(Number);
+  if (HORA.test(it.time ?? "")) {
     // Evento de vários dias com horário termina no último dia, não no primeiro.
-    const endD = (
-      it.endDate && it.endDate > it.date ? it.endDate : it.date
-    ).replaceAll("-", "");
-    const end = `${endD}T${String(endH).padStart(2, "0")}${String(endM).padStart(2, "0")}00`;
-    dates = `${start}/${end}`;
-  } else if (it.endDate && it.endDate > it.date) {
+    const end = new Date(
+      Date.parse(`${last}T${it.time}:00Z`) + durationMin(it) * 60_000,
+    );
+    const fim = end.toISOString().slice(0, 19).replace(/[-:]/g, "");
+    dates = `${d}T${it.time.replace(":", "")}00/${fim}`;
+  } else if (last > it.date) {
     // Fim de dia inteiro é exclusivo: o último dia entra com +1.
-    const fim = new Date(`${it.endDate}T00:00:00Z`);
+    const fim = new Date(`${last}T00:00:00Z`);
     fim.setUTCDate(fim.getUTCDate() + 1);
     dates = `${d}/${fim.toISOString().slice(0, 10).replaceAll("-", "")}`;
   }
