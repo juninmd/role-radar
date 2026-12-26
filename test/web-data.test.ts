@@ -41,6 +41,20 @@ test("categoria vem de palavra-chave, com stand-up vencendo teatro", () => {
   expect(categorize("Assembleia geral")).toBe("outros");
 });
 
+// Show em teatro municipal saía como peça e sumia do filtro 🎸 Show, do
+// /categoria show e do /alerta show.
+test("o título decide antes do nome do palco", () => {
+  const noTeatro = (t: string) => categorize(t, "Teatro Municipal de Franca");
+  expect(noTeatro("Tributo a Michael Jackson")).toBe("show");
+  expect(noTeatro("Candlelight: Vivaldi")).toBe("show");
+  expect(noTeatro("Orquestra Sinfônica: concerto de Natal")).toBe("show");
+  expect(noTeatro("Palestra com Fulano")).toBe("cultura");
+  // Sem pista no título, ou com pista de peça, o palco continua valendo.
+  expect(noTeatro("A Moça do Trem")).toBe("teatro");
+  expect(noTeatro("O Musical da Banda")).toBe("teatro");
+  expect(noTeatro("Mukuvu - Uma Festa")).toBe("teatro");
+});
+
 test("preço: menor valor em reais, 0 se grátis, null se não informado", () => {
   expect(parsePrice("R$ 80,00 a R$ 1.200,50")).toBe(80);
   expect(parsePrice("Entrada gratuita")).toBe(0);
